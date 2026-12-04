@@ -305,7 +305,7 @@ def test_pretool_validates_repository_selected_by_git_c(tmp_path: Path, monkeypa
         {
             "cwd": str(outer),
             "tool_name": "Bash",
-            "tool_input": {"command": f"git -C {selected} commit -m x"},
+            "tool_input": {"command": shlex.join(["git", "-C", str(selected), "commit", "-m", "x"])},
         }
     )
     assert output == {}
