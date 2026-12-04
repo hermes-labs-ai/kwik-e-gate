@@ -452,10 +452,11 @@ def test_generated_workflow_reviews_the_pull_request_range(tmp_path: Path) -> No
     assert initialize(tmp_path)["status"] == "PASS"
     workflow = (tmp_path / ".github/workflows/hermes-quality.yml").read_text(encoding="utf-8")
     assert "fetch-depth: 0" in workflow
-    assert "HERMES_GATE_BASE: ${{ github.event.pull_request.base.sha }}" in workflow
-    assert 'kwik-e-gate run --mode full --output "$RUNNER_TEMP/kwik-e-gate-receipt.json"' in workflow
-    assert "name: Preserve the receipt" in workflow
-    assert "if: github.event_name == 'pull_request'" in workflow
+    assert "EVENT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}" in workflow
+    assert "base: ${{ steps.gate-base.outputs.base }}" in workflow
+    assert "mode: full" in workflow
+    assert "path: ${{ steps.gate.outputs.receipt-path }}" in workflow
+    assert "always() && steps.gate.outputs.receipt-path != ''" in workflow
     assert "  push:\n    branches: [main]\n" in workflow
 
 

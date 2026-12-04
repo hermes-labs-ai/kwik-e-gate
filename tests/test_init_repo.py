@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tomllib
@@ -10,7 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from hermes_gate import __version__, init_repo
+from hermes_gate import init_repo
 from hermes_gate.engine import fast
 from hermes_gate.gitstate import ContentReadError, git_dir
 from hermes_gate.init_repo import initialize, uninstall, verify_runner
@@ -67,7 +68,7 @@ def test_init_workflow_installs_the_selected_javascript_manager(
                       if step.get("uses", "").startswith("actions/setup-node@"))
     assert steps[node_index]["with"]["node-version"] == "24"
     full_index = next(index for index, step in enumerate(steps)
-                      if step.get("name") == "Run declared full gate against the pull request range")
+                      if step.get("id") == "gate")
     assert node_index < install_index < full_index
     pnpm_steps = [(index, step) for index, step in enumerate(steps)
                   if step.get("uses", "").startswith("pnpm/action-setup@")]
@@ -100,6 +101,29 @@ def test_init_python_only_workflow_does_not_install_javascript_tools(tmp_path: P
                    or step.get("name") == "Install JavaScript dependencies" for step in steps)
 
 
+@pytest.mark.parametrize("event_base", ["a" * 40, "0" * 40, ""])
+def test_workflow_comparison_base_at_detached_head(tmp_path: Path, event_base: str) -> None:
+    git(tmp_path, "init", "-q")
+    git(tmp_path, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+        "commit", "--allow-empty", "-qm", "first")
+    git(tmp_path, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+        "commit", "--allow-empty", "-qm", "second")
+    git(tmp_path, "checkout", "--detach", "-q")
+    first_parent = subprocess.check_output(
+        ["git", "rev-parse", "HEAD^"], cwd=tmp_path, text=True
+    ).strip()
+    workflow = yaml.safe_load(init_repo._workflow(tmp_path))
+    steps = workflow["jobs"]["full"]["steps"]
+    resolver = next(step for step in steps if step.get("id") == "gate-base")
+    outputs = tmp_path / "github-output"
+    subprocess.run(
+        ["bash", "-ec", resolver["run"]], cwd=tmp_path, check=True,
+        env={**os.environ, "EVENT_BASE": event_base, "GITHUB_OUTPUT": str(outputs)},
+    )
+    expected = first_parent if event_base in {"0" * 40, ""} else event_base
+    assert outputs.read_text() == f"base={expected}\n"
+
+
 def test_init_generates_checksum_bound_runner_and_rollback(tmp_path: Path) -> None:
     root = tmp_path / "repo"
     root.mkdir()
@@ -123,8 +147,8 @@ def test_init_generates_checksum_bound_runner_and_rollback(tmp_path: Path) -> No
     )
     workflow = (root / ".github" / "workflows" / "hermes-quality.yml").read_text(encoding="utf-8")
     assert "python3 -m pip install -e '.'" in workflow
-    assert f"pip install 'kwik-e-gate=={__version__}'" in workflow
-    assert 'kwik-e-gate run --mode full --output "$RUNNER_TEMP/kwik-e-gate-receipt.json"' in workflow
+    assert "Install the receipt CLI" not in workflow
+    assert f".github/actions/kwik-e-gate@{init_repo.CORE_ACTION_REF}" in workflow
     assert "ruff" in workflow and "pytest" in workflow
     rolled_back = uninstall(root)
     assert rolled_back["status"] == "PASS"

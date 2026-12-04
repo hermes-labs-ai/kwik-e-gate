@@ -8,7 +8,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-from . import __version__, repo_runner
+from . import repo_runner
 from .gitstate import ContentReadError, git_dir, repo_identity, snapshot
 
 # Single source of truth for pinned Action versions used by the generated workflow.
@@ -21,6 +21,8 @@ ACTION_VERSIONS = {
     "setup-pnpm": "0977fd99725f1db4007ccb2928dbb4e90d06cc86",
     "upload-artifact": "043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
 }
+# The generated workflow must work before the PyPI packages are published.
+CORE_ACTION_REF = "216f371170ae8e0daeb94ffdcdcd575d7c929a00"
 DEFAULT_PNPM_VERSION = "12.11.2"
 INTEGRATION_FILES = frozenset({
     ".hermes/gate.toml",
@@ -521,30 +523,56 @@ def _workflow(root: Path) -> str:
         own_project = tomllib.loads((root / "pyproject.toml").read_text()).get("project", {})
     except (OSError, tomllib.TOMLDecodeError):
         own_project = {}
-    if own_project.get("name") != "hermes-gate":
+    if own_project.get("name") == "hermes-gate":
+        # Exercise this repository's installed engine when gating Kwik-e-gate itself.
+        steps.extend(
+            [
+                # A hosted checkout has no worktree, index or untracked changes, so the default
+                # local scope selects nothing and every file-driven stage would report a pass
+                # over zero bytes. Name the range explicitly instead.
+                "      - name: Run declared full gate against the pull request range",
+                "        if: github.event_name == 'pull_request'",
+                "        env:",
+                "          HERMES_GATE_BASE: ${{ github.event.pull_request.base.sha }}",
+                '        run: kwik-e-gate run --mode full --output "$RUNNER_TEMP/kwik-e-gate-receipt.json"',
+                "      - name: Run declared full gate against every committed byte",
+                "        if: github.event_name != 'pull_request'",
+                '        run: kwik-e-gate run --mode full --output "$RUNNER_TEMP/kwik-e-gate-receipt.json"',
+            ]
+        )
+        receipt_path = "${{ runner.temp }}/kwik-e-gate-receipt.json"
+        upload_condition = "always()"
+    else:
         steps.extend([
-            "      - name: Install the receipt CLI",
-            f"        run: python3 -m pip install 'kwik-e-gate=={__version__}'",
+            "      - name: Resolve the gate comparison base",
+            "        id: gate-base",
+            "        env:",
+            "          EVENT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}",
+            "        run: |",
+            '          base="$EVENT_BASE"',
+            '          case "$base" in',
+            "            ''|0000000000000000000000000000000000000000)",
+            '              base=$(git rev-parse --verify HEAD^ 2>/dev/null || true) ;;',
+            "          esac",
+            '          printf "base=%s\\n" "$base" >> "$GITHUB_OUTPUT"',
+            "      - name: Run the declared full gate",
+            f"        uses: hermes-labs-ai/kwik-e-gate/.github/actions/kwik-e-gate@{CORE_ACTION_REF}",
+            "        id: gate",
+            "        with:",
+            "          mode: full",
+            "          python-version: '3.12'",
+            "          base: ${{ steps.gate-base.outputs.base }}",
         ])
+        receipt_path = "${{ steps.gate.outputs.receipt-path }}"
+        upload_condition = "always() && steps.gate.outputs.receipt-path != ''"
     steps.extend(
         [
-            # A hosted checkout has no worktree, index or untracked changes, so the default
-            # local scope selects nothing and every file-driven stage would report a pass
-            # over zero bytes. Name the range explicitly instead.
-            "      - name: Run declared full gate against the pull request range",
-            "        if: github.event_name == 'pull_request'",
-            "        env:",
-            "          HERMES_GATE_BASE: ${{ github.event.pull_request.base.sha }}",
-            '        run: kwik-e-gate run --mode full --output "$RUNNER_TEMP/kwik-e-gate-receipt.json"',
-            "      - name: Run declared full gate against every committed byte",
-            "        if: github.event_name != 'pull_request'",
-            '        run: kwik-e-gate run --mode full --output "$RUNNER_TEMP/kwik-e-gate-receipt.json"',
             "      - name: Preserve the receipt",
-            "        if: always()",
+            f"        if: {upload_condition}",
             f"        uses: actions/upload-artifact@{ACTION_VERSIONS['upload-artifact']}",
             "        with:",
             "          name: kwik-e-gate-receipt",
-            "          path: ${{ runner.temp }}/kwik-e-gate-receipt.json",
+            f"          path: {receipt_path}",
             "          if-no-files-found: warn",
         ]
     )

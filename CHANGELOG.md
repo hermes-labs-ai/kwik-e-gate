@@ -2,6 +2,8 @@
 
 ## 0.4.0 — unreleased consolidated candidate
 
+- Generate adopter CI with the commit-pinned core Action, explicit PR and push
+  comparison bases, and receipt upload for passing and failing checks.
 - Keep generated workflows and the bundled plugin aligned with the pinned
   `actions/setup-node` 7.1.0 upgrade.
 - Generate pnpm CI bootstrap for projects with `pnpm-lock.yaml`, honoring the
