@@ -3,7 +3,7 @@ requires = ["setuptools>=70"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "hermes-gate"
+name = "kwik-e-gate"
 version = "0.4.0"
 description = "KWIK-E-GATE: fast local checks and content-bound receipts for coding agents"
 readme = "README.md"
@@ -47,18 +47,17 @@ Changelog = "https://github.com/hermes-labs-ai/kwik-e-gate/blob/main/CHANGELOG.m
 test = ["pytest==9.1.1", "ruff==0.16.8", "build==1.6.1", "PyYAML==6.0.3"]
 
 [project.scripts]
-hermes-gate = "hermes_gate.cli:main"
-kwik-gate = "hermes_gate.cli:kwik_main"
-kwik-e-gate = "hermes_gate.cli:kwik_e_main"
-hermes-gate-claude-review = "hermes_gate.claude_review:main"
+kwik-gate = "kwik_e_gate.cli:kwik_main"
+kwik-e-gate = "kwik_e_gate.cli:kwik_e_main"
+kwik-e-gate-claude-review = "kwik_e_gate.claude_review:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["hermes_gate*"]
+include = ["kwik_e_gate*"]
 namespaces = false
 
 [tool.setuptools.package-data]
-hermes_gate = ["schemas/*.json"]
+kwik_e_gate = ["schemas/*.json"]
 
 [tool.pytest.ini_options]
 addopts = "-q"

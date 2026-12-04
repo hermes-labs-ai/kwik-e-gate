@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_gate.claude_review import _fixture_diff, _selected_diff, main
-from hermes_gate.gitstate import scope_paths
+from kwik_e_gate.claude_review import _fixture_diff, _selected_diff, main
+from kwik_e_gate.gitstate import scope_paths
 
 
 def test_selected_diff_includes_untracked_and_excludes_other_paths(

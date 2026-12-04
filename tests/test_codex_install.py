@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from hermes_gate.codex_install import install, installed, uninstall
+from kwik_e_gate.codex_install import install, installed, uninstall
 
 
 def test_codex_install_merges_and_rollback_preserves_unrelated_bytes(
@@ -15,12 +15,23 @@ def test_codex_install_merges_and_rollback_preserves_unrelated_bytes(
     unrelated = {
         "description": "existing",
         "hooks": {
-            "Stop": [{"hooks": [{"type": "command", "command": "/usr/local/bin/existing-hook"}]}]
+            "Stop": [
+                {"hooks": [{"type": "command", "command": "/usr/local/bin/existing-hook"}]},
+                {"hooks": [{
+                    "type": "command",
+                    "command": '"/usr/local/bin/hermes-gate" hook stop',
+                    "timeout": 10,
+                }]},
+            ]
         },
     }
     (codex_home / "hooks.json").write_text(json.dumps(unrelated), encoding="utf-8")
-    (codex_home / "AGENTS.md").write_text("# Existing\n\nKeep me.\n", encoding="utf-8")
-    executable = tmp_path / "bin" / "hermes-gate"
+    original_contract = (
+        "# Existing\n\n<!-- hermes-gate:v0.1:start -->\nKeep me.\n"
+        "<!-- hermes-gate:v0.1:end -->\n"
+    )
+    (codex_home / "AGENTS.md").write_text(original_contract, encoding="utf-8")
+    executable = tmp_path / "bin" / "kwik-e-gate"
     executable.parent.mkdir()
     executable.write_text("fixture\n", encoding="utf-8")
 
@@ -38,7 +49,7 @@ def test_codex_install_merges_and_rollback_preserves_unrelated_bytes(
     assert rolled_back["status"] == "PASS"
     after = json.loads((codex_home / "hooks.json").read_text(encoding="utf-8"))
     assert after["hooks"]["Stop"] == unrelated["hooks"]["Stop"]
-    assert (codex_home / "AGENTS.md").read_text(encoding="utf-8") == "# Existing\n\nKeep me.\n"
+    assert (codex_home / "AGENTS.md").read_text(encoding="utf-8") == original_contract
 
 
 def test_codex_uninstall_preserves_similarly_named_unrelated_hook(
@@ -51,7 +62,7 @@ def test_codex_uninstall_preserves_similarly_named_unrelated_hook(
         "hooks": [
             {
                 "type": "command",
-                "command": '"/usr/local/bin/hermes-gate-notify" hook stop',
+                "command": '"/usr/local/bin/kwik-e-gate-notify" hook stop',
                 "timeout": 10,
             }
         ]
@@ -59,7 +70,7 @@ def test_codex_uninstall_preserves_similarly_named_unrelated_hook(
     (codex_home / "hooks.json").write_text(
         json.dumps({"hooks": {"Stop": [unrelated_group]}}), encoding="utf-8"
     )
-    executable = tmp_path / "bin" / "hermes-gate"
+    executable = tmp_path / "bin" / "kwik-e-gate"
     executable.parent.mkdir()
     executable.write_text("fixture\n", encoding="utf-8")
 

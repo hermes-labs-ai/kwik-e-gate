@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from hermes_gate import hooks
-from hermes_gate.hooks import pre_tool_use, session_start, stop
-from hermes_gate.init_repo import initialize
+from kwik_e_gate import hooks
+from kwik_e_gate.hooks import pre_tool_use, session_start, stop
+from kwik_e_gate.init_repo import initialize
 
 
 def git(root: Path, *args: str) -> None:
@@ -107,7 +107,7 @@ def test_pretool_keeps_adopted_repository_fail_closed_when_profile_is_missing(
     )
 
     assert output["hookSpecificOutput"]["permissionDecision"] == "deny"
-    assert "hermes-gate init" in output["hookSpecificOutput"]["permissionDecisionReason"]
+    assert "kwik-e-gate init" in output["hookSpecificOutput"]["permissionDecisionReason"]
 
 
 def test_non_code_commit_is_exempt_without_profile(tmp_path: Path) -> None:

@@ -12,8 +12,8 @@
 - Bring the dependency-free receipt/routing core into the existing Quick Gate JS
   repository while retaining npm/PyPI package and JS Action contracts.
 - Add the source-pinned core Action at `.github/actions/kwik-e-gate`: no PyPI download.
-- Add the `kwik-e-gate` CLI and a metadata-only PyPI install package that pulls in the
-  same-version `hermes-gate` engine; retain existing command and import contracts.
+- Ship a standalone `kwik-e-gate` Python package with its own import, commands,
+  and runtime state. It installs and uninstalls independently of Hermes Gate.
 - Move the JS Actions' default Node runtime from 20 to 24; retain explicit runtime inputs.
 - Bind PASS to checked input, execution contract and implementation; reject mutation,
   stale reuse and entirely skipped checks.

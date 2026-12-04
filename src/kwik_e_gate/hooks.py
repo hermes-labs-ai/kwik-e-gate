@@ -92,7 +92,7 @@ def stop(payload: dict[str, Any]) -> dict[str, Any]:
     reason = str(outcome.get("reason") or "fast gate did not pass")
     return {
         "continue": True,
-        "systemMessage": f"Hermes Gate {outcome['status']}: {reason}. Run hermes-gate fast after addressing it.",
+        "systemMessage": f"Hermes Gate {outcome['status']}: {reason}. Run kwik-e-gate fast after addressing it.",
     }
 
 
@@ -185,7 +185,7 @@ def read_stdin_payload() -> dict[str, Any]:
 
 def _session_path(session_id: str, root: Path) -> Path:
     cache = (
-        Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "hermes-gate" / "sessions"
+        Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "kwik-e-gate" / "sessions"
     )
     cache.mkdir(parents=True, exist_ok=True)
     key = hashlib.sha256(f"{session_id}\0{root}".encode()).hexdigest()

@@ -23,7 +23,7 @@ REQUIRED_FIELDS = (
 def load_schema() -> dict[str, Any]:
     """Load the packaged canonical gate-result/v1 schema using stdlib only."""
 
-    schema_resource = resources.files("hermes_gate").joinpath("schemas/gate-result-v1.schema.json")
+    schema_resource = resources.files("kwik_e_gate").joinpath("schemas/gate-result-v1.schema.json")
     value = json.loads(schema_resource.read_text(encoding="utf-8"))
     if not isinstance(value, dict):
         raise TypeError("packaged gate-result/v1 schema is not an object")

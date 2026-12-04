@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail closed when a HermesGate release tag or built artifact drifts."""
+"""Fail closed when a Kwik-e-gate release tag or built artifact drifts."""
 
 from __future__ import annotations
 
@@ -229,7 +229,6 @@ def verify(
     tag: str,
     dist: Path | None = None,
     distribution_exception: Path | None = None,
-    alias_dist: Path | None = None,
 ) -> str:
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     name = project["name"]
@@ -238,25 +237,22 @@ def verify(
     if tag != expected_tag:
         raise ReleaseError(f"release tag {tag!r} must equal {expected_tag!r}")
 
-    install_project = tomllib.loads(
-        (root / "packaging" / "kwik-e-gate" / "pyproject.toml").read_text(encoding="utf-8")
-    )["project"]
-    if (
-        install_project.get("name") != "kwik-e-gate"
-        or install_project.get("version") != version
-        or install_project.get("dependencies") != [f"hermes-gate=={version}"]
-    ):
-        raise ReleaseError("kwik-e-gate install package must depend on this exact core release")
-    if project.get("scripts", {}).get("kwik-e-gate") != "hermes_gate.cli:kwik_e_main":
-        raise ReleaseError("core release must provide the kwik-e-gate command")
+    if name != "kwik-e-gate" or project.get("dependencies") != []:
+        raise ReleaseError("expected a standalone kwik-e-gate distribution")
+    if project.get("scripts") != {
+        "kwik-e-gate": "kwik_e_gate.cli:kwik_e_main",
+        "kwik-gate": "kwik_e_gate.cli:kwik_main",
+        "kwik-e-gate-claude-review": "kwik_e_gate.claude_review:main",
+    } or project.get("gui-scripts") or project.get("entry-points"):
+        raise ReleaseError("expected only the distinct Kwik-e-gate entry points")
 
     version_paths = {
-        "src/hermes_gate/__init__.py __version__": (
-            root / "src" / "hermes_gate" / "__init__.py",
+        "src/kwik_e_gate/__init__.py __version__": (
+            root / "src" / "kwik_e_gate" / "__init__.py",
             "__version__",
         ),
-        "src/hermes_gate/repo_runner.py RUNNER_VERSION": (
-            root / "src" / "hermes_gate" / "repo_runner.py",
+        "src/kwik_e_gate/repo_runner.py RUNNER_VERSION": (
+            root / "src" / "kwik_e_gate" / "repo_runner.py",
             "RUNNER_VERSION",
         ),
     }
@@ -265,15 +261,12 @@ def verify(
         if source_version != version:
             raise ReleaseError(f"{label} {source_version!r} must equal {version!r}")
 
-    runner = root / "src" / "hermes_gate" / "repo_runner.py"
+    runner = root / "src" / "kwik_e_gate" / "repo_runner.py"
     tracked_runner = root / ".hermes" / "hermes_gate_runner.py"
     if runner.read_bytes() != tracked_runner.read_bytes():
-        raise ReleaseError("tracked .hermes runner must match src/hermes_gate/repo_runner.py")
+        raise ReleaseError("tracked .hermes runner must match src/kwik_e_gate/repo_runner.py")
 
     verify_plugin_manifests(root, version)
-
-    if alias_dist is not None:
-        _verify_alias_dist(root, install_project, version, alias_dist)
 
     distribution_result = ""
     if distribution_exception is not None:
@@ -283,8 +276,8 @@ def verify(
         result = f"PASS: source identity is {name} {version} ({tag})"
         return f"{result}; {distribution_result}" if distribution_result else result
 
-    wheel_name = f"hermes_gate-{version}-py3-none-any.whl"
-    sdist_name = f"hermes_gate-{version}.tar.gz"
+    wheel_name = f"kwik_e_gate-{version}-py3-none-any.whl"
+    sdist_name = f"kwik_e_gate-{version}.tar.gz"
     actual = sorted(path.name for path in dist.iterdir() if path.is_file())
     expected_files = sorted([sdist_name, wheel_name])
     if actual != expected_files:
@@ -293,7 +286,7 @@ def verify(
         )
 
     wheel = dist / wheel_name
-    package = root / "src" / "hermes_gate"
+    package = root / "src" / "kwik_e_gate"
     source_payload = {
         path.relative_to(root / "src").as_posix(): path.read_bytes()
         for path in package.rglob("*")
@@ -311,10 +304,7 @@ def verify(
         entrypoints = configparser.ConfigParser(interpolation=None)
         entrypoints.optionxform = str
         entrypoints.read_string(archive.read(metadata_prefix + "entry_points.txt").decode())
-        expected_entries = {"console_scripts": project.get("scripts", {})}
-        if project.get("gui-scripts"):
-            expected_entries["gui_scripts"] = project["gui-scripts"]
-        expected_entries.update(project.get("entry-points", {}))
+        expected_entries = {"console_scripts": project["scripts"]}
         if {
             section: dict(entrypoints[section]) for section in entrypoints.sections()
         } != expected_entries or entrypoints.defaults():
@@ -332,7 +322,7 @@ def verify(
         names = [item.name for item in members]
         if len(names) != len(set(names)):
             raise ReleaseError(f"{sdist.name}: duplicate archive entries")
-        root_metadata = f"hermes_gate-{version}/PKG-INFO"
+        root_metadata = f"kwik_e_gate-{version}/PKG-INFO"
         matches = [item for item in archive.getmembers() if item.name == root_metadata]
         if len(matches) != 1:
             raise ReleaseError(f"{sdist.name}: expected exactly one PKG-INFO file")
@@ -340,7 +330,10 @@ def verify(
         if extracted is None:
             raise ReleaseError(f"{sdist.name}: could not read PKG-INFO")
         sdist_identity = _metadata(extracted.read(), sdist.name, project)
-        archive_root = f"hermes_gate-{version}/"
+        archive_root = f"kwik_e_gate-{version}/"
+        legacy = archive_root + "src/hermes_gate"
+        if any(name == legacy or name.startswith((legacy + "/", legacy + ".py")) for name in names):
+            raise ReleaseError(f"{sdist.name}: unexpected Hermes Gate namespace")
         for filename in ("pyproject.toml", "setup.py", "setup.cfg", "MANIFEST.in"):
             source = root / filename
             archived = [item for item in members if item.name == archive_root + filename]
@@ -359,7 +352,7 @@ def verify(
                     raise ReleaseError(f"{sdist.name}: unexpected generated setup.cfg")
             elif archived:
                 raise ReleaseError(f"{sdist.name}: unexpected build input {filename}")
-        prefix = f"hermes_gate-{version}/src/hermes_gate/"
+        prefix = f"kwik_e_gate-{version}/src/kwik_e_gate/"
         payload = {}
         for item in members:
             if not item.name.startswith(prefix) or item.isdir():
@@ -369,7 +362,7 @@ def verify(
             stream = archive.extractfile(item)
             if stream is None:
                 raise ReleaseError(f"{sdist.name}: unreadable package entry")
-            payload["hermes_gate/" + item.name[len(prefix) :]] = stream.read()
+            payload["kwik_e_gate/" + item.name[len(prefix) :]] = stream.read()
         _verify_payload(payload, source_payload, sdist.name)
 
     expected = (name, version)
@@ -382,70 +375,10 @@ def verify(
     return f"{result}; {distribution_result}" if distribution_result else result
 
 
-def _verify_alias_dist(root: Path, project: dict, version: str, dist: Path) -> None:
-    wheel_name = f"kwik_e_gate-{version}-py3-none-any.whl"
-    sdist_name = f"kwik_e_gate-{version}.tar.gz"
-    actual = sorted(path.name for path in dist.iterdir() if path.is_file())
-    if actual != sorted((wheel_name, sdist_name)):
-        raise ReleaseError(f"install package dist must contain exactly {wheel_name} and {sdist_name}")
-    with zipfile.ZipFile(dist / wheel_name) as archive:
-        names = archive.namelist()
-        prefix = f"kwik_e_gate-{version}.dist-info/"
-        if len(names) != len(set(names)) or not all(name.startswith(prefix) for name in names):
-            raise ReleaseError("install package wheel must contain only unique metadata files")
-        if prefix + "entry_points.txt" in names:
-            raise ReleaseError("install package must not shadow the core CLI entry points")
-        wheel_identity = _metadata(archive.read(prefix + "METADATA"), wheel_name, project)
-    with tarfile.open(dist / sdist_name, "r:gz") as archive:
-        members = archive.getmembers()
-        names = [member.name for member in members]
-        prefix = f"kwik_e_gate-{version}/"
-        egg_info = "kwik_e_gate.egg-info/"
-        allowed = {
-            "PKG-INFO", "README.md", "pyproject.toml", "setup.cfg",
-            egg_info + "PKG-INFO", egg_info + "SOURCES.txt",
-            egg_info + "dependency_links.txt", egg_info + "requires.txt",
-            egg_info + "top_level.txt",
-        }
-        files = {}
-        for member in members:
-            if member.isdir():
-                continue
-            if not member.name.startswith(prefix) or not member.isfile():
-                raise ReleaseError("install package sdist has an unexpected entry")
-            relative = member.name[len(prefix):]
-            stream = archive.extractfile(member)
-            if relative not in allowed or stream is None:
-                raise ReleaseError("install package sdist has an unexpected build input")
-            files[relative] = stream.read()
-        if len(names) != len(set(names)) or set(files) != allowed:
-            raise ReleaseError("install package sdist has missing or duplicate build inputs")
-        source = root / "packaging" / "kwik-e-gate"
-        for relative in ("README.md", "pyproject.toml"):
-            if files[relative] != (source / relative).read_bytes():
-                raise ReleaseError(f"install package sdist {relative} differs from reviewed source")
-        if files["setup.cfg"] != b"[egg_info]\ntag_build = \ntag_date = 0\n\n":
-            raise ReleaseError("install package sdist has unexpected setup.cfg")
-        if files[egg_info + "PKG-INFO"] != files["PKG-INFO"]:
-            raise ReleaseError("install package sdist metadata copies disagree")
-        expected_sources = allowed - {"PKG-INFO", "setup.cfg"}
-        listed_sources = set(files[egg_info + "SOURCES.txt"].decode().splitlines())
-        if listed_sources != expected_sources:
-            raise ReleaseError("install package sdist source list differs from payload")
-        if (files[egg_info + "requires.txt"] != f"hermes-gate=={version}\n".encode()
-            or files[egg_info + "dependency_links.txt"] != b"\n"
-            or files[egg_info + "top_level.txt"] != b"\n"):
-            raise ReleaseError("install package sdist generated dependencies differ")
-        sdist_identity = _metadata(files["PKG-INFO"], sdist_name, project)
-    if wheel_identity != ("kwik-e-gate", version) or sdist_identity != wheel_identity:
-        raise ReleaseError("install package artifacts differ from reviewed identity")
-
-
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--tag", required=True)
     parser.add_argument("--dist", type=Path)
-    parser.add_argument("--alias-dist", type=Path)
     parser.add_argument(
         "--distribution-exception",
         type=Path,
@@ -454,7 +387,7 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     args = parser.parse_args()
     try:
-        print(verify(args.root, args.tag, args.dist, args.distribution_exception, args.alias_dist))
+        print(verify(args.root, args.tag, args.dist, args.distribution_exception))
     except (
         KeyError,
         OSError,

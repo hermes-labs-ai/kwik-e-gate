@@ -52,7 +52,7 @@ def _contained_file(base: Path, path: Path) -> bool:
 
 def _metadata_state_safe(root: Path) -> bool:
     metadata = git_dir(root)
-    state = metadata / "hermes-gate"
+    state = metadata / "kwik-e-gate"
     manifest = state / "install.json"
     baseline = state / "baseline.json"
     backups = state / "install-backup"
@@ -108,12 +108,15 @@ def initialize(root: Path, *, force: bool = False, adapter: str = "native") -> d
         return {"status": "PARKED", "reason": "Gate state leaves the Git directory"}
     current_manifest = _install_manifest_path(root)
     legacy_manifest = root / ".hermes" / "install.json"
-    if current_manifest.exists() or legacy_manifest.exists() or legacy_manifest.is_symlink():
+    hermes_manifest = git_dir(root) / "hermes-gate" / "install.json"
+    if any(path.exists() or path.is_symlink() for path in (
+        current_manifest, legacy_manifest, hermes_manifest,
+    )):
         return {
             "status": "PARKED",
             "reason": "Gate is already installed; preserve its original backup and manifest",
         }
-    backup_root = git_dir(root) / "hermes-gate" / "install-backup"
+    backup_root = git_dir(root) / "kwik-e-gate" / "install-backup"
     metadata = git_dir(root)
     unsafe_backups = [
         backup_root / relative for relative in INTEGRATION_FILES
@@ -180,7 +183,7 @@ def initialize(root: Path, *, force: bool = False, adapter: str = "native") -> d
         "runner_sha256": runner_sha,
         "runner_version": repo_runner.RUNNER_VERSION,
         "backups": backup_manifest,
-        "rollback": "hermes-gate uninstall-repo",
+        "rollback": "kwik-e-gate uninstall-repo",
     }
     try:
         generated = snapshot(root, [str(path.relative_to(root)) for path in targets])
@@ -206,7 +209,7 @@ def initialize(root: Path, *, force: bool = False, adapter: str = "native") -> d
             ),
         }
     baseline = {"repository": repo_identity(root), "dirty": {**preflight_snapshot, **generated}}
-    state_path = git_dir(root) / "hermes-gate" / "baseline.json"
+    state_path = git_dir(root) / "kwik-e-gate" / "baseline.json"
     state_path.parent.mkdir(parents=True, exist_ok=True)
     state_path.write_text(json.dumps(baseline, sort_keys=True) + "\n", encoding="utf-8")
     manifest_path = _install_manifest_path(root)
@@ -262,14 +265,12 @@ def _rollback_generated_targets(
 def uninstall(root: Path) -> dict[str, Any]:
     if not _metadata_state_safe(root):
         return {"status": "PARKED", "reason": "Gate state leaves the Git directory"}
-    manifest_path = _manifest_path_for_read(root)
-    if manifest_path != _install_manifest_path(root) and not _contained_file(root, manifest_path):
-        return {"status": "PARKED", "reason": "legacy manifest path leaves the repository"}
+    manifest_path = _install_manifest_path(root)
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError, OSError):
         return {"status": "NOT_CONFIGURED", "reason": "no install manifest"}
-    backup_root = git_dir(root) / "hermes-gate" / "install-backup"
+    backup_root = git_dir(root) / "kwik-e-gate" / "install-backup"
     files = manifest.get("files")
     if not isinstance(files, dict) or set(files) != INTEGRATION_FILES:
         return {"status": "NOT_CONFIGURED", "reason": "malformed install manifest"}
@@ -344,9 +345,7 @@ def uninstall(root: Path) -> dict[str, Any]:
 def verify_runner(root: Path) -> tuple[bool, str]:
     if not _metadata_state_safe(root):
         return False, "Gate state leaves the Git directory"
-    manifest_path = _manifest_path_for_read(root)
-    if manifest_path != _install_manifest_path(root) and not _contained_file(root, manifest_path):
-        return False, "legacy manifest path leaves the repository"
+    manifest_path = _install_manifest_path(root)
     runner = root / ".hermes" / "hermes_gate_runner.py"
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -523,7 +522,7 @@ def _workflow(root: Path) -> str:
         own_project = tomllib.loads((root / "pyproject.toml").read_text()).get("project", {})
     except (OSError, tomllib.TOMLDecodeError):
         own_project = {}
-    if own_project.get("name") == "hermes-gate":
+    if own_project.get("name") == "kwik-e-gate":
         # Exercise this repository's installed engine when gating Kwik-e-gate itself.
         steps.extend(
             [
@@ -629,13 +628,7 @@ def _package_scripts(path: Path) -> dict[str, str]:
 
 
 def _install_manifest_path(root: Path) -> Path:
-    return git_dir(root) / "hermes-gate" / "install.json"
-
-
-def _manifest_path_for_read(root: Path) -> Path:
-    current = _install_manifest_path(root)
-    legacy = root / ".hermes" / "install.json"
-    return current if current.exists() else legacy
+    return git_dir(root) / "kwik-e-gate" / "install.json"
 
 
 def is_adopted(root: Path) -> bool:
@@ -647,7 +640,7 @@ def is_adopted(root: Path) -> bool:
     writes this manifest and `uninstall()` removes it, so it is the durable
     enrollment witness for that distinction.
     """
-    return _manifest_path_for_read(root).is_file()
+    return _install_manifest_path(root).is_file()
 
 
 def _has_test_extra(path: Path) -> bool:

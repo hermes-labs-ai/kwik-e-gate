@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_gate.adapters import canonical_snapshot_digest, run_adapter
-from hermes_gate.config import AdapterSpec
+from kwik_e_gate.adapters import canonical_snapshot_digest, run_adapter
+from kwik_e_gate.config import AdapterSpec
 
 
 def _git(root: Path, *args: str) -> None:
@@ -135,7 +135,7 @@ def test_adapter_cannot_reuse_stale_result(tmp_path: Path) -> None:
         "import sys\nif '--version' in sys.argv:\n    print('pygate 0.2.0')\n",
         encoding="utf-8",
     )
-    state_dir = root / ".git" / "hermes-gate" / "adapters" / "pygate" / "fast"
+    state_dir = root / ".git" / "kwik-e-gate" / "adapters" / "pygate" / "fast"
     state_dir.mkdir(parents=True)
     (state_dir / "gate-result.json").write_text("{}", encoding="utf-8")
     result = run_adapter(

@@ -1,4 +1,4 @@
-"""``hermes-gate delegate-judge``: judge one child workspace with the fast gate.
+"""``kwik-e-gate delegate-judge``: judge one child workspace with the fast gate.
 
 Wire contract (see README "Hermes Agent quality-gate seam"): read one JSON request
 object from stdin and write exactly one JSON ``{"verdict", "feedback"}``

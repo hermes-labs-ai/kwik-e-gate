@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from hermes_gate.cli import main as cli_main
-from hermes_gate.config import ConfigError, load_config
-from hermes_gate.engine import (
+from kwik_e_gate.cli import main as cli_main
+from kwik_e_gate.config import ConfigError, load_config
+from kwik_e_gate.engine import (
     _fallback_review,
     _provider_review_argv,
     _review_provider_matches,
@@ -23,11 +23,11 @@ from hermes_gate.engine import (
     repair,
     review,
 )
-from hermes_gate.execution import Execution, run_argv
-from hermes_gate.gitstate import ContentReadError, diff_digest, session_changed_paths, snapshot
-from hermes_gate.receipts import read_receipt, valid_receipt
-from hermes_gate.repo_runner import _execute
-from hermes_gate.status import Status
+from kwik_e_gate.execution import Execution, run_argv
+from kwik_e_gate.gitstate import ContentReadError, diff_digest, session_changed_paths, snapshot
+from kwik_e_gate.receipts import read_receipt, valid_receipt
+from kwik_e_gate.repo_runner import _execute
+from kwik_e_gate.status import Status
 
 
 def git(root: Path, *args: str) -> None:
@@ -141,7 +141,7 @@ def test_execution_tolerates_process_group_exiting_before_term(
 
     monkeypatch.setattr(subprocess, "Popen", lambda *args, **kwargs: ExitedProcess())
     monkeypatch.setattr(
-        "hermes_gate.execution.os.killpg",
+        "kwik_e_gate.execution.os.killpg",
         lambda *args: (_ for _ in ()).throw(ProcessLookupError()),
     )
 
@@ -245,7 +245,7 @@ def test_copied_runner_timeout_kills_process_group(tmp_path: Path) -> None:
 def test_tracked_runner_timeout_kills_process_group(tmp_path: Path) -> None:
     tracked_runner = Path(__file__).parents[1] / ".hermes" / "hermes_gate_runner.py"
     namespace = runpy.run_path(str(tracked_runner))
-    assert tracked_runner.read_bytes() == (Path(__file__).parents[1] / "src/hermes_gate/repo_runner.py").read_bytes()
+    assert tracked_runner.read_bytes() == (Path(__file__).parents[1] / "src/kwik_e_gate/repo_runner.py").read_bytes()
 
     marker = tmp_path / "tracked-runner-descendant-survived"
     child_code = (
@@ -287,7 +287,7 @@ def test_copied_runner_tolerates_process_group_exiting_before_term(
 
     monkeypatch.setattr(subprocess, "Popen", lambda *args, **kwargs: ExitedProcess())
     monkeypatch.setattr(
-        "hermes_gate.repo_runner.os.killpg",
+        "kwik_e_gate.repo_runner.os.killpg",
         lambda *args: (_ for _ in ()).throw(ProcessLookupError()),
     )
 
@@ -386,7 +386,7 @@ def test_configured_fallback_receives_resolved_base(repo: Path, monkeypatch: pyt
         calls.append(kwargs)
         return Execution(argv, 0, 0, '{"type":"complete"}\n', "")
 
-    monkeypatch.setattr("hermes_gate.engine.run_argv", fallback)
+    monkeypatch.setattr("kwik_e_gate.engine.run_argv", fallback)
 
     outcome = _fallback_review(load_config(repo), repo, "digest", base=base)
 
@@ -678,7 +678,7 @@ def test_review_receipt_preserves_unusable_fallback_metadata(
         calls.append(argv)
         return Execution(argv, 0, 0, '{"type":"error"}\n', "")
 
-    monkeypatch.setattr("hermes_gate.engine.run_argv", provider)
+    monkeypatch.setattr("kwik_e_gate.engine.run_argv", provider)
     outcome = review(repo)
 
     assert outcome["status"] == "REVIEW_UNAVAILABLE"
@@ -703,9 +703,9 @@ def test_review_skips_automatic_fallback_for_empty_comparison(
         calls.append(argv)
         return Execution(argv, 0, 0, '{"type":"error"}\n', "")
 
-    monkeypatch.setattr("hermes_gate.engine.shutil.which", lambda *a, **kw: "/usr/bin/hermes-pr-review")
-    monkeypatch.setattr("hermes_gate.engine._tool_version", lambda *args, **kwargs: "test")
-    monkeypatch.setattr("hermes_gate.engine.run_argv", provider)
+    monkeypatch.setattr("kwik_e_gate.engine.shutil.which", lambda *a, **kw: "/usr/bin/hermes-pr-review")
+    monkeypatch.setattr("kwik_e_gate.engine._tool_version", lambda *args, **kwargs: "test")
+    monkeypatch.setattr("kwik_e_gate.engine.run_argv", provider)
     outcome = review(repo)
 
     assert outcome["status"] == "REVIEW_UNAVAILABLE"
@@ -746,9 +746,9 @@ def test_review_runs_automatic_fallback_for_nonempty_comparison(
             return Execution(argv, 0, 0, "", "")
         return Execution(argv, 0, 0, '{"type":"error"}\n', "")
 
-    monkeypatch.setattr("hermes_gate.engine.shutil.which", lambda *a, **kw: "/usr/bin/hermes-pr-review")
-    monkeypatch.setattr("hermes_gate.engine._tool_version", lambda *args, **kwargs: "test")
-    monkeypatch.setattr("hermes_gate.engine.run_argv", provider)
+    monkeypatch.setattr("kwik_e_gate.engine.shutil.which", lambda *a, **kw: "/usr/bin/hermes-pr-review")
+    monkeypatch.setattr("kwik_e_gate.engine._tool_version", lambda *args, **kwargs: "test")
+    monkeypatch.setattr("kwik_e_gate.engine.run_argv", provider)
     outcome = review(repo, base=base)
 
     assert outcome["status"] == "PASS"
@@ -821,8 +821,8 @@ def test_jsonl_timeout_with_complete_stdout_is_unavailable(
         )
         return Execution(argv, None, 1, complete, "", timed_out=True)
 
-    monkeypatch.setattr("hermes_gate.engine._tool_version", lambda *args, **kwargs: "test")
-    monkeypatch.setattr("hermes_gate.engine.run_argv", timed_out)
+    monkeypatch.setattr("kwik_e_gate.engine._tool_version", lambda *args, **kwargs: "test")
+    monkeypatch.setattr("kwik_e_gate.engine.run_argv", timed_out)
     outcome = review(repo)
     assert outcome["status"] == "REVIEW_UNAVAILABLE"
     assert outcome["receipt"]["status"] == "REVIEW_UNAVAILABLE"
@@ -842,7 +842,7 @@ def test_review_cannot_reuse_pass_from_another_provider(repo: Path) -> None:
     )
     assert fast(repo)["status"] == "PASS"
     digest = diff_digest(repo)
-    from hermes_gate.receipts import write_receipt
+    from kwik_e_gate.receipts import write_receipt
 
     write_receipt(repo, "review", status="PASS", digest=digest, elapsed_ms=1,
                   extra={"provider": "coderabbit"})
@@ -895,8 +895,8 @@ def test_review_unavailable_does_not_consume_semantic_attempt(
         output = '{"type":"error"}' if calls <= 2 else '{"type":"complete"}'
         return Execution(("provider",), 0, 0, output, "")
 
-    monkeypatch.setattr("hermes_gate.engine._tool_version", lambda *args, **kwargs: "test")
-    monkeypatch.setattr("hermes_gate.engine.run_argv", provider)
+    monkeypatch.setattr("kwik_e_gate.engine._tool_version", lambda *args, **kwargs: "test")
+    monkeypatch.setattr("kwik_e_gate.engine.run_argv", provider)
 
     # Two unavailable results would exhaust the budget if either consumed an attempt.
     assert review(repo)["status"] == "REVIEW_UNAVAILABLE"
@@ -913,9 +913,9 @@ def test_review_budget_is_scoped_to_current_digest(
     _state_file(repo, "review-budget.json").write_text(
         json.dumps({"digests": ["stale-digest-a", "stale-digest-b"]}), encoding="utf-8"
     )
-    monkeypatch.setattr("hermes_gate.engine._tool_version", lambda *args, **kwargs: "test")
+    monkeypatch.setattr("kwik_e_gate.engine._tool_version", lambda *args, **kwargs: "test")
     monkeypatch.setattr(
-        "hermes_gate.engine.run_argv",
+        "kwik_e_gate.engine.run_argv",
         lambda *args, **kwargs: Execution(("provider",), 0, 0, '{"type":"complete"}', ""),
     )
 
@@ -938,8 +938,8 @@ def test_review_parks_after_two_completed_attempts_on_current_digest(
         calls += 1
         return Execution(("provider",), 0, 0, f'{finding}\n{{"type":"complete"}}', "")
 
-    monkeypatch.setattr("hermes_gate.engine._tool_version", lambda *args, **kwargs: "test")
-    monkeypatch.setattr("hermes_gate.engine.run_argv", provider)
+    monkeypatch.setattr("kwik_e_gate.engine._tool_version", lambda *args, **kwargs: "test")
+    monkeypatch.setattr("kwik_e_gate.engine.run_argv", provider)
 
     assert review(repo)["status"] == "FAIL"
     assert review(repo)["status"] == "FAIL"

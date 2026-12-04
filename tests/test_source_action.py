@@ -18,7 +18,7 @@ def test_pinned_source_action_preserves_failure_receipts(tmp_path: Path, case: s
     repo.mkdir()
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
     # A project-local module must not shadow the Action's reviewed source.
-    (repo / "hermes_gate.py").write_text("raise RuntimeError('wrong implementation')\n")
+    (repo / "kwik_e_gate.py").write_text("raise RuntimeError('wrong implementation')\n")
     if case != "missing-profile":
         (repo / ".hermes").mkdir()
         code = "import sys; sys.exit(1)" if case == "fail" else "pass"
@@ -61,7 +61,7 @@ def test_action_bootstrap_failure_is_receipted(tmp_path: Path, case: str) -> Non
         script.parent.mkdir(parents=True)
         script.write_bytes(SCRIPT.read_bytes())
         if case == "missing-initializer":
-            workflow = tmp_path / "broken/src/hermes_gate/workflow.py"
+            workflow = tmp_path / "broken/src/kwik_e_gate/workflow.py"
             workflow.parent.mkdir(parents=True)
             workflow.write_text("raise RuntimeError('must not import this stub')\n")
     runner_temp = tmp_path / "missing-temp" if case == "unwritable-export" else tmp_path

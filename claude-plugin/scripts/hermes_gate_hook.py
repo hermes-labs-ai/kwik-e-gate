@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Claude Code plugin entry point for Hermes Gate's lifecycle hooks.
 
-Delegates to `hermes_gate.hooks.run_hook(event, payload)`, which reads the
-hook payload and does the actual work (see ../src/hermes_gate/hooks.py).
+Delegates to `kwik_e_gate.hooks.run_hook(event, payload)`, which reads the
+hook payload and does the actual work (see ../src/kwik_e_gate/hooks.py).
 This wrapper exists only to locate the package and dispatch by event name:
 
-  * The plugin ships hermes_gate's dependency-free runtime under `../src/`,
+  * The plugin ships kwik_e_gate's dependency-free runtime under `../src/`,
     so a marketplace install works without a separate pip install.
   * If the bundled runtime is absent, an already-installed `hermes-gate`
     package is still accepted as a compatibility fallback.
@@ -14,7 +14,7 @@ This wrapper exists only to locate the package and dispatch by event name:
 
 Usage: hermes_gate_hook.py <session-start|stop|pre-tool-use>
 Reads the hook JSON payload on stdin, writes the hook JSON response on
-stdout, per src/hermes_gate/hooks.py's `run_hook` contract.
+stdout, per src/kwik_e_gate/hooks.py's `run_hook` contract.
 """
 import json
 import sys
@@ -40,7 +40,7 @@ def main() -> int:
         return 0
     _prepend_plugin_src()
     try:
-        from hermes_gate.hooks import read_stdin_payload, run_hook
+        from kwik_e_gate.hooks import read_stdin_payload, run_hook
     except ImportError:
         print(json.dumps({"continue": True}))
         return 0  # no bundled or installed package - fail open

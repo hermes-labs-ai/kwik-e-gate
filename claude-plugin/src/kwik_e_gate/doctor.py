@@ -87,7 +87,7 @@ def diagnose(start: Path | None = None) -> dict[str, Any]:
             config = load_config(root)
             profile = {"status": "PASS", "adapter_status": config.adapter_status}
         except FileNotFoundError:
-            profile = {"status": "NOT_CONFIGURED", "next_action": "hermes-gate init"}
+            profile = {"status": "NOT_CONFIGURED", "next_action": "kwik-e-gate init"}
         except ConfigError as exc:
             profile = {"status": "ERROR", "reason": str(exc)}
     # Without a usable profile, report on the default provider so the operator

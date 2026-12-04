@@ -9,13 +9,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-MARKER_START = "<!-- hermes-gate:v0.1:start -->"
-MARKER_END = "<!-- hermes-gate:v0.1:end -->"
+MARKER_START = "<!-- kwik-e-gate:v0.4:start -->"
+MARKER_END = "<!-- kwik-e-gate:v0.4:end -->"
+COMMAND_NAMES = {"kwik-e-gate", "kwik-gate"}
 CONTRACT = f"""
 {MARKER_START}
-## Hermes Gate completion rail
+## Kwik-e-gate completion rail
 
-For code changes, run `hermes-gate fast` before declaring completion. Review and full receipts
+For code changes, run `kwik-e-gate fast` before declaring completion. Review and full receipts
 are required at PR or release boundaries when the repository profile requires them.
 Matching receipts are mandatory at commit, push, and PR boundaries. Read-only, non-Git,
 unchanged, and non-code work is exempt. Hooks never repair files or authorize public actions.
@@ -32,7 +33,7 @@ def install(executable: Path, *, codex_home: Path | None = None) -> dict[str, An
         Path.home()
         / ".local"
         / "state"
-        / "hermes-gate"
+        / "kwik-e-gate"
         / "codex-backups"
         / datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     )
@@ -70,7 +71,7 @@ def install(executable: Path, *, codex_home: Path | None = None) -> dict[str, An
                     "type": "command",
                     "command": f'"{command}" hook pre-tool-use',
                     "timeout": 5,
-                    "statusMessage": "Checking Hermes Gate receipts",
+                    "statusMessage": "Checking Kwik-e-gate receipts",
                 }
             ],
         }
@@ -86,9 +87,9 @@ def install(executable: Path, *, codex_home: Path | None = None) -> dict[str, An
         "agents_path": str(agents_path),
         "backup_dir": str(backup_dir),
         "rollback": f'"{command}" uninstall-codex',
-        "trust_action": "Open /hooks in Codex and trust the three exact Hermes Gate command definitions.",
+        "trust_action": "Open /hooks in Codex and trust the three exact Kwik-e-gate command definitions.",
     }
-    manifest_path = Path.home() / ".local" / "state" / "hermes-gate" / "codex-install.json"
+    manifest_path = Path.home() / ".local" / "state" / "kwik-e-gate" / "codex-install.json"
     _atomic_json(manifest_path, manifest)
     return {"status": "PASS", **manifest}
 
@@ -143,11 +144,11 @@ def _read_hooks(path: Path) -> dict[str, Any]:
 
 
 def _is_ours(event: str, group: Any) -> bool:
-    """Recognize only the complete v0.1 hook definitions we install.
+    """Recognize only the complete Kwik-e-gate hook definitions we install.
 
     Command text is user-owned configuration, so a substring such as
-    ``hermes-gate`` is not an ownership marker: it can describe an unrelated
-    hook like ``hermes-gate-notify``.  The complete event, matcher, hook shape,
+    ``kwik-e-gate`` is not an ownership marker: it can describe an unrelated
+    hook like ``kwik-e-gate-notify``.  The complete event, matcher, hook shape,
     and parsed command argv must match instead.
     """
     expected = {
@@ -162,7 +163,7 @@ def _is_ours(event: str, group: Any) -> bool:
             "^Bash$",
             "pre-tool-use",
             5,
-            {"statusMessage": "Checking Hermes Gate receipts"},
+            {"statusMessage": "Checking Kwik-e-gate receipts"},
         ),
     }.get(event)
     if expected is None or not isinstance(group, dict):
@@ -189,7 +190,7 @@ def _is_ours(event: str, group: Any) -> bool:
         argv = shlex.split(str(hook["command"]))
     except (KeyError, TypeError, ValueError):
         return False
-    return len(argv) == 3 and Path(argv[0]).name == "hermes-gate" and argv[1:] == ["hook", action]
+    return len(argv) == 3 and Path(argv[0]).name in COMMAND_NAMES and argv[1:] == ["hook", action]
 
 
 def _replace_contract(text: str, *, remove: bool = False) -> str:

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import copy
 import importlib.util
 import io
 import json
@@ -45,87 +44,48 @@ def test_release_identity_accepts_exact_tag_and_built_artifacts(built_dist: Path
     assert MODULE.verify(built_dist, TAG, built_dist / "dist").startswith("PASS:")
 
 
-def test_publish_jobs_keep_queued_releases_and_install_after_core() -> None:
+def test_publish_job_uploads_only_the_standalone_kwik_distribution() -> None:
     workflow = yaml.safe_load((ROOT / ".github/workflows/publish-core.yml").read_text())
     jobs = workflow["jobs"]
-    assert jobs["publish-install-name"]["needs"] == "publish"
-    for name in ("publish", "publish-install-name"):
-        assert jobs[name]["concurrency"] == {
-            "group": "pypi-publish",
-            "queue": "max",
-            "cancel-in-progress": False,
-        }
+    assert set(jobs) == {"build", "publish"}
+    publish = jobs["publish"]
+    assert publish["needs"] == "build"
+    assert publish["environment"]["url"] == "https://pypi.org/project/kwik-e-gate/"
+    assert publish["concurrency"] == {
+        "group": "pypi-publish",
+        "queue": "max",
+        "cancel-in-progress": False,
+    }
+    assert all("alias-dist" not in step.get("run", "") for step in jobs["build"]["steps"])
 
 
-def test_install_name_package_contains_only_metadata_and_exact_core_dependency(
-    built_dist: Path,
-) -> None:
-    alias_dist = built_dist / "alias-dist"
-    subprocess.run(
-        [sys.executable, "-m", "build", "packaging/kwik-e-gate", "--outdir", str(alias_dist)],
-        cwd=built_dist,
-        check=True,
-        capture_output=True,
-    )
-    assert sorted(path.name for path in alias_dist.iterdir()) == [
-        f"kwik_e_gate-{VERSION}-py3-none-any.whl",
-        f"kwik_e_gate-{VERSION}.tar.gz",
-    ]
-    with zipfile.ZipFile(alias_dist / f"kwik_e_gate-{VERSION}-py3-none-any.whl") as wheel:
+def test_kwik_wheel_owns_only_its_namespace_and_commands(built_dist: Path) -> None:
+    with zipfile.ZipFile(built_dist / "dist" / f"kwik_e_gate-{VERSION}-py3-none-any.whl") as wheel:
         names = wheel.namelist()
-        assert all(name.startswith(f"kwik_e_gate-{VERSION}.dist-info/") for name in names)
-        assert not any(name.endswith("/entry_points.txt") for name in names)
+        assert all(name.startswith(("kwik_e_gate/", f"kwik_e_gate-{VERSION}.dist-info/"))
+                   for name in names)
+        assert "kwik_e_gate/cli.py" in names
         metadata = BytesParser().parsebytes(
             wheel.read(f"kwik_e_gate-{VERSION}.dist-info/METADATA")
         )
     assert metadata["Name"] == "kwik-e-gate"
-    assert metadata["Version"] == VERSION
-    assert metadata.get_all("Requires-Dist") == [f"hermes-gate=={VERSION}"]
-    assert MODULE.verify(built_dist, TAG, alias_dist=alias_dist).startswith("PASS:")
+    assert all("extra ==" in req for req in metadata.get_all("Requires-Dist", []))
 
 
-def test_release_identity_rejects_install_name_drift(built_dist: Path, tmp_path: Path) -> None:
+@pytest.mark.parametrize(("old", "new", "message"), [
+    ('name = "kwik-e-gate"', 'name = "hermes-gate"', "standalone"),
+    ('dependencies = []', 'dependencies = ["hermes-gate==0.4.0"]', "standalone"),
+    ('kwik-gate = ', 'hermes-gate = ', "distinct Kwik"),
+])
+def test_release_identity_rejects_shared_project_or_entry_point(
+    built_dist: Path, tmp_path: Path, old: str, new: str, message: str,
+) -> None:
     root = tmp_path / "repo"
     shutil.copytree(built_dist, root)
-    alias = root / "packaging/kwik-e-gate/pyproject.toml"
-    alias.write_text(alias.read_text().replace("hermes-gate==", "hermes-gate>="))
-    with pytest.raises(ReleaseError, match="exact core release"):
+    project = root / "pyproject.toml"
+    project.write_text(project.read_text().replace(old, new, 1), encoding="utf-8")
+    with pytest.raises(ReleaseError, match=message):
         MODULE.verify(root, TAG)
-
-
-def test_install_name_sdist_rejects_unreviewed_build_input(
-    built_dist: Path, tmp_path: Path
-) -> None:
-    source = built_dist / "alias-dist"
-    source.mkdir(exist_ok=True)
-    subprocess.run(
-        [sys.executable, "-m", "build", "packaging/kwik-e-gate", "--outdir", str(source)],
-        cwd=built_dist,
-        check=True,
-        capture_output=True,
-    )
-    changed = tmp_path / "dist"
-    changed.mkdir()
-    shutil.copy2(source / f"kwik_e_gate-{VERSION}-py3-none-any.whl", changed)
-    sdist_name = f"kwik_e_gate-{VERSION}.tar.gz"
-    with (
-        tarfile.open(source / sdist_name, "r:gz") as original,
-        tarfile.open(changed / sdist_name, "w:gz") as rebuilt,
-    ):
-        for member in original.getmembers():
-            record = copy.copy(member)
-            if member.isfile():
-                stream = original.extractfile(member)
-                assert stream is not None
-                payload = stream.read()
-                if member.name.endswith("/pyproject.toml"):
-                    payload += b"\n# unreviewed build input\n"
-                record.size = len(payload)
-                rebuilt.addfile(record, io.BytesIO(payload))
-            else:
-                rebuilt.addfile(record)
-    with pytest.raises(ReleaseError, match="pyproject.toml differs from reviewed source"):
-        MODULE.verify(built_dist, TAG, alias_dist=changed)
 
 
 def test_release_identity_rejects_tag_and_source_version_drift(
@@ -136,14 +96,14 @@ def test_release_identity_rejects_tag_and_source_version_drift(
 
     root = tmp_path / "repo"
     shutil.copytree(built_dist, root)
-    init = root / "src" / "hermes_gate" / "__init__.py"
+    init = root / "src" / "kwik_e_gate" / "__init__.py"
     init.write_text(init.read_text().replace(f'"{VERSION}"', '"9.9.9"'), encoding="utf-8")
     with pytest.raises(ReleaseError, match="__version__"):
         MODULE.verify(root, TAG)
 
     runner_root = tmp_path / "runner-repo"
     shutil.copytree(built_dist, runner_root)
-    runner = runner_root / "src" / "hermes_gate" / "repo_runner.py"
+    runner = runner_root / "src" / "kwik_e_gate" / "repo_runner.py"
     runner.write_text(runner.read_text().replace(f'"{VERSION}"', '"9.9.9"'), encoding="utf-8")
     with pytest.raises(ReleaseError, match="RUNNER_VERSION '9.9.9'"):
         MODULE.verify(runner_root, TAG)
@@ -268,7 +228,7 @@ def test_distribution_exception_never_bypasses_identity_failure(tmp_path: Path) 
     shutil.copytree(ROOT, root, ignore=shutil.ignore_patterns(
         ".git", ".venv", "dist", "build", "node_modules", "__pycache__", "*.egg-info"
     ))
-    init = root / "src" / "hermes_gate" / "__init__.py"
+    init = root / "src" / "kwik_e_gate" / "__init__.py"
     init.write_text(init.read_text().replace(f'"{VERSION}"', '"9.9.9"'), encoding="utf-8")
     with pytest.raises(ReleaseError, match="__version__"):
         MODULE.verify(root, TAG, distribution_exception=EXCEPTION)
@@ -285,14 +245,15 @@ def test_release_identity_rejects_extra_or_mislabeled_artifacts(
 
     (dist / "unreviewed.txt").unlink()
     wheel = next(dist.glob("*.whl"))
-    wheel.rename(dist / "hermes_gate-9.9.8-py3-none-any.whl")
+    wheel.rename(dist / "kwik_e_gate-9.9.8-py3-none-any.whl")
     with pytest.raises(ReleaseError, match="must contain exactly"):
         MODULE.verify(built_dist, TAG, dist)
 
 
 @pytest.mark.parametrize("artifact", ["wheel", "sdist"])
 @pytest.mark.parametrize(
-    "mutation", ["metadata", "module", "unexpected-module", "execution", "dependency", "python"]
+    "mutation", ["metadata", "module", "unexpected-module", "legacy-namespace", "execution",
+                 "dependency", "python"]
 )
 def test_release_identity_rejects_embedded_metadata_drift(
     built_dist: Path, tmp_path: Path, artifact: str, mutation: str
@@ -314,13 +275,15 @@ def test_release_identity_rejects_embedded_metadata_drift(
                     )
                 if mutation == "python" and item.filename.endswith(".dist-info/METADATA"):
                     data = data.replace(b"Requires-Python: >=3.11", b"Requires-Python: >=3.9")
-                if mutation == "module" and item.filename == "hermes_gate/cli.py":
+                if mutation == "module" and item.filename == "kwik_e_gate/cli.py":
                     data += b"\n# changed package module\n"
                 if mutation == "execution" and item.filename.endswith("/entry_points.txt"):
-                    data = data.replace(b"hermes_gate.cli:main", b"hermes_gate.cli:parser")
+                    data = data.replace(b"kwik_e_gate.cli:kwik_e_main", b"kwik_e_gate.cli:parser")
                 archive.writestr(item, data)
             if mutation == "unexpected-module":
-                archive.writestr("hermes_gate/unexpected.py", b"# unexpected module\n")
+                archive.writestr("kwik_e_gate/unexpected.py", b"# unexpected module\n")
+            if mutation == "legacy-namespace":
+                archive.writestr("hermes_gate/__init__.py", b"# overlapping module\n")
     else:
         path = next(dist.glob("*.tar.gz"))
         with tarfile.open(path, "r:gz") as archive:
@@ -330,7 +293,7 @@ def test_release_identity_rejects_embedded_metadata_drift(
                 members.append((item, stream.read() if stream else None))
         with tarfile.open(path, "w:gz") as archive:
             for item, data in members:
-                if data is not None and item.name == f"hermes_gate-{VERSION}/PKG-INFO":
+                if data is not None and item.name == f"kwik_e_gate-{VERSION}/PKG-INFO":
                     if mutation == "dependency":
                         data = data.replace(
                             b"Metadata-Version:",
@@ -341,28 +304,30 @@ def test_release_identity_rejects_embedded_metadata_drift(
                     item.size = len(data)
                 if (
                     mutation == "metadata"
-                    and item.name == f"hermes_gate-{VERSION}/PKG-INFO"
+                    and item.name == f"kwik_e_gate-{VERSION}/PKG-INFO"
                     and data is not None
                 ):
                     data = data.replace(f"Version: {VERSION}".encode(), b"Version: 9.9.9")
                     item.size = len(data)
                 if (
                     mutation == "module"
-                    and item.name == f"hermes_gate-{VERSION}/src/hermes_gate/cli.py"
+                    and item.name == f"kwik_e_gate-{VERSION}/src/kwik_e_gate/cli.py"
                     and data is not None
                 ):
                     data += b"\n# changed package module\n"
                     item.size = len(data)
                 if (
                     mutation == "execution"
-                    and item.name == f"hermes_gate-{VERSION}/pyproject.toml"
+                    and item.name == f"kwik_e_gate-{VERSION}/pyproject.toml"
                     and data is not None
                 ):
                     data = data.replace(b"setuptools.build_meta", b"unexpected_backend")
                     item.size = len(data)
                 archive.addfile(item, io.BytesIO(data) if data is not None else None)
-            if mutation == "unexpected-module":
-                item = tarfile.TarInfo(f"hermes_gate-{VERSION}/src/hermes_gate/unexpected.py")
+            if mutation in {"unexpected-module", "legacy-namespace"}:
+                name = ("kwik_e_gate/unexpected.py" if mutation == "unexpected-module"
+                        else "hermes_gate/__init__.py")
+                item = tarfile.TarInfo(f"kwik_e_gate-{VERSION}/src/{name}")
                 data = b"# unexpected module\n"
                 item.size = len(data)
                 archive.addfile(item, io.BytesIO(data))
@@ -371,5 +336,7 @@ def test_release_identity_rejects_embedded_metadata_drift(
         message = "entry points differ" if artifact == "wheel" else "build input pyproject.toml"
     if mutation in {"dependency", "python"}:
         message = "installation metadata differs"
+    if mutation == "legacy-namespace" and artifact == "sdist":
+        message = "unexpected Hermes Gate namespace"
     with pytest.raises(ReleaseError, match=message):
         MODULE.verify(built_dist, TAG, dist)

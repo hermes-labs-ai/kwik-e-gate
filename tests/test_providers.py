@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from hermes_gate.providers import normalize_coderabbit_output, normalize_jsonl_output
+from kwik_e_gate.providers import normalize_coderabbit_output, normalize_jsonl_output
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

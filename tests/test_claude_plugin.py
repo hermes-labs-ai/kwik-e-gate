@@ -79,8 +79,8 @@ def test_claude_code_manifest_keeps_its_client_only_field():
 
 
 def test_plugin_runtime_is_synced_with_the_source_package():
-    source = ROOT / "src" / "hermes_gate"
-    bundled = PLUGIN_ROOT / "src" / "hermes_gate"
+    source = ROOT / "src" / "kwik_e_gate"
+    bundled = PLUGIN_ROOT / "src" / "kwik_e_gate"
 
     def runtime_files(directory):
         return sorted(

@@ -4,13 +4,13 @@ import json
 from importlib import resources
 from pathlib import Path
 
-from hermes_gate.gate_result import load_schema, validate_gate_result
+from kwik_e_gate.gate_result import load_schema, validate_gate_result
 
 
 def test_packaged_schema_matches_canonical_repository_bytes() -> None:
     root_schema = Path("schemas/gate-result-v1.schema.json").read_bytes()
     packaged = (
-        resources.files("hermes_gate").joinpath("schemas/gate-result-v1.schema.json").read_bytes()
+        resources.files("kwik_e_gate").joinpath("schemas/gate-result-v1.schema.json").read_bytes()
     )
     assert packaged == root_schema
     assert load_schema()["properties"]["schema"]["const"] == "gate-result/v1"

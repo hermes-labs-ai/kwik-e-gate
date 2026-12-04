@@ -39,7 +39,7 @@ def fast(
     try:
         config = load_config(root)
     except FileNotFoundError:
-        return result("fast", Status.NOT_CONFIGURED, started, reason="run hermes-gate init")
+        return result("fast", Status.NOT_CONFIGURED, started, reason="run kwik-e-gate init")
     except ConfigError as exc:
         return result("fast", Status.ERROR, started, reason=f"invalid profile: {exc}")
     raw_selected, scope_base, scope_failure = _scope_or_error(
@@ -109,7 +109,7 @@ def full(root: Path, *, base: str | None = None) -> dict[str, Any]:
     try:
         config = load_config(root)
     except FileNotFoundError:
-        return result("full", Status.NOT_CONFIGURED, started, reason="run hermes-gate init")
+        return result("full", Status.NOT_CONFIGURED, started, reason="run kwik-e-gate init")
     except ConfigError as exc:
         return result("full", Status.ERROR, started, reason=f"invalid profile: {exc}")
     raw_selected, scope_base, scope_failure = _scope_or_error(root, "full", started, base=base)
@@ -160,7 +160,7 @@ def repair(root: Path) -> dict[str, Any]:
     try:
         config = load_config(root)
     except FileNotFoundError:
-        return result("repair", Status.NOT_CONFIGURED, started, reason="run hermes-gate init")
+        return result("repair", Status.NOT_CONFIGURED, started, reason="run kwik-e-gate init")
     except ConfigError as exc:
         return result("repair", Status.ERROR, started, reason=f"invalid profile: {exc}")
     raw_selected, scope_base, scope_failure = _scope_or_error(root, "repair", started)
@@ -203,7 +203,7 @@ def review(root: Path, *, base: str | None = None) -> dict[str, Any]:
     try:
         config = load_config(root)
     except FileNotFoundError:
-        return result("review", Status.NOT_CONFIGURED, started, reason="run hermes-gate init")
+        return result("review", Status.NOT_CONFIGURED, started, reason="run kwik-e-gate init")
     except ConfigError as exc:
         return result("review", Status.ERROR, started, reason=f"invalid profile: {exc}")
     raw_selected, scope_base, scope_failure = _scope_or_error(root, "review", started, base=base)
@@ -219,7 +219,7 @@ def review(root: Path, *, base: str | None = None) -> dict[str, Any]:
             "review",
             Status.PARKED,
             started,
-            reason="matching fast PASS required; run hermes-gate fast",
+            reason="matching fast PASS required; run kwik-e-gate fast",
         )
     binding, failure = _binding_or_error(root, "review", started, config)
     if failure:
@@ -236,7 +236,7 @@ def review(root: Path, *, base: str | None = None) -> dict[str, Any]:
             "review",
             Status.PARKED,
             started,
-            reason="one initial review and one re-review exhausted for this diff; run hermes-gate full",
+            reason="one initial review and one re-review exhausted for this diff; run kwik-e-gate full",
         )
 
     provider_version = _tool_version(config.review.argv[0], root)
@@ -374,7 +374,7 @@ def boundary(root: Path, action: str) -> dict[str, Any]:
                 reason="repository is outside the Gate rail",
                 required=[],
             )
-        return result("boundary", Status.NOT_CONFIGURED, started, reason="run hermes-gate init")
+        return result("boundary", Status.NOT_CONFIGURED, started, reason="run kwik-e-gate init")
     except ConfigError as exc:
         return result("boundary", Status.ERROR, started, reason=f"invalid profile: {exc}")
     if not any(is_code_path(path) for path in raw_selected):
@@ -408,7 +408,7 @@ def boundary(root: Path, action: str) -> dict[str, Any]:
             continue
         missing.append(kind)
     if missing:
-        commands = " && ".join(f"hermes-gate {kind}" for kind in missing)
+        commands = " && ".join(f"kwik-e-gate {kind}" for kind in missing)
         return result(
             "boundary",
             Status.FAIL,
@@ -611,7 +611,7 @@ def _fallback_review(
         fallback_base = _automatic_fallback_base(root, base)
         if fallback_base is None:
             return None
-        output_dir = git_dir(root) / "hermes-gate" / "providers" / "hermes-pr-review" / digest
+        output_dir = git_dir(root) / "kwik-e-gate" / "providers" / "hermes-pr-review" / digest
         output_dir.mkdir(parents=True, exist_ok=True)
         argv = (
             "hermes-pr-review",
@@ -759,7 +759,7 @@ def _tool_version(name: str, root: Path, *, timeout_seconds: float = 3) -> str:
 def _state_file(root: Path, name: str) -> Path:
     from .gitstate import git_dir
 
-    path = git_dir(root) / "hermes-gate" / "state" / name
+    path = git_dir(root) / "kwik-e-gate" / "state" / name
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
 

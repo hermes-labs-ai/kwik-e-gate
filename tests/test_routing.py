@@ -8,10 +8,10 @@ from pathlib import Path
 import pytest
 from test_workflow import git, profile
 
-from hermes_gate.config import CommandSpec, GateConfig, load_config
-from hermes_gate.receipts import receipt_path
-from hermes_gate.routing import select
-from hermes_gate.workflow import plan, run, verify
+from kwik_e_gate.config import CommandSpec, GateConfig, load_config
+from kwik_e_gate.receipts import receipt_path
+from kwik_e_gate.routing import select
+from kwik_e_gate.workflow import plan, run, verify
 
 
 def test_routing_selects_only_relevant_fast_checks_without_io(tmp_path, monkeypatch):
@@ -56,7 +56,7 @@ def test_repository_routing_policy_broadens_and_recommends_review(tmp_path):
 
 
 def test_native_initialization_preserves_both_polyglot_contracts(tmp_path):
-    from hermes_gate.init_repo import initialize
+    from kwik_e_gate.init_repo import initialize
 
     git(tmp_path, "init", "-q")
     (tmp_path / "pyproject.toml").write_text("[project]\nname='fixture'\n")
@@ -84,7 +84,7 @@ def test_auto_run_records_actual_gate_choice_and_verify_uses_latest(tmp_path):
     (root / "source.py").write_text("value=2\n")
     preview = plan(root)
     assert preview["status"] == "PLANNED"
-    assert not (root / ".git/hermes-gate").exists()
+    assert not (root / ".git/kwik-e-gate").exists()
     assert run(root)["receipt"]["routing"]["mode"] == "fast"
     (root / "pyproject.toml").write_text("[project]\nname='fixture'\n")
     result = run(root)
@@ -120,23 +120,23 @@ def test_scope_change_between_routing_and_execution_cannot_pass(tmp_path, monkey
     (root / "source.py").write_text("value=1\n")
     # Select only a normal source edit, then introduce a structural change before
     # the engine captures inputs. A fast PASS cannot satisfy the new full decision.
-    monkeypatch.setattr("hermes_gate.workflow.scope", lambda *a, **k: (["source.py"], "HEAD"))
-    from hermes_gate.engine import fast
+    monkeypatch.setattr("kwik_e_gate.workflow.scope", lambda *a, **k: (["source.py"], "HEAD"))
+    from kwik_e_gate.engine import fast
 
     def changed_scope(*args, **kwargs):
         (root / "pyproject.toml").write_text("[project]\nname='fixture'\n")
         return fast(*args, **kwargs)
 
-    monkeypatch.setattr("hermes_gate.workflow.fast", changed_scope)
+    monkeypatch.setattr("kwik_e_gate.workflow.fast", changed_scope)
     result = run(root)
     assert result["status"] == "FAIL"
     assert "decision changed" in result["reason"]
 
 
 def test_real_pygate_adapter_roundtrip_and_initialization(tmp_path):
-    from hermes_gate.adapters import run_adapter
-    from hermes_gate.config import AdapterSpec
-    from hermes_gate.init_repo import initialize
+    from kwik_e_gate.adapters import run_adapter
+    from kwik_e_gate.config import AdapterSpec
+    from kwik_e_gate.init_repo import initialize
 
     executable = os.environ.get("KWIK_PYGATE_CLI")
     if not executable:

@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_gate import gitstate
-from hermes_gate.workflow import run
+from kwik_e_gate import gitstate
+from kwik_e_gate.workflow import run
 
 
 def test_git_queries_disable_optional_monitor_and_bound_expected_errors(

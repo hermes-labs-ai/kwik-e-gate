@@ -11,14 +11,15 @@ are optional adapters. No daemon, model/API requirement or runtime Python depend
 
 ## Paths and compatibility
 
-- `src/hermes_gate/`, `tests/`: canonical receipt/routing engine and Python tests.
+- `src/kwik_e_gate/`, `tests/`: canonical receipt/routing engine and Python tests.
 - `src/*.js`, `test/`: npm `quick-gate` adapter and its standalone API/CLI tests.
 - `.github/actions/kwik-e-gate/`: source-pinned core Action; no package download.
 - `action.yml`, `.github/actions/quick-gate/`: existing JS Action contracts.
 - `claude-plugin/`, `.agents/skills/hermes-gate/`: core integrations.
 - `schemas/`: canonical schemas; preserve existing result/receipt schema bytes.
 
-Keep package names `hermes-gate`, `quick-gate` and `pygate-ci` compatible. Keep the core
+Keep `kwik-e-gate` independent of the `hermes-gate` distribution. Keep `quick-gate` and
+`pygate-ci` compatible as optional adapters. Keep the core
 independently installable without Node; keep the JS API independently usable without
 Python. Preserve historical tags and working Action references during rebranding.
 
@@ -33,8 +34,8 @@ npm test
 python -m build
 ```
 
-The adopted `.hermes/gate.toml` covers both runtimes. Run `hermes-gate fast`, one bounded
-`hermes-gate review` for completed code changes, and `hermes-gate full` for boundary
+The adopted `.hermes/gate.toml` covers both runtimes. Run `kwik-e-gate fast`, one bounded
+`kwik-e-gate review` for completed code changes, and `kwik-e-gate full` for boundary
 readiness. Missing review is not PASS. Exact receipts are required at commit/push/PR.
 
 `run`, `plan`, `verify` and hooks do not automatically repair source or invoke a model.

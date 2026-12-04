@@ -15,7 +15,7 @@ SCHEMA = "hermes-gate/receipt-v1"
 
 
 def receipt_dir(root: Path) -> Path:
-    return git_dir(root) / "hermes-gate" / "receipts"
+    return git_dir(root) / "kwik-e-gate" / "receipts"
 
 
 def receipt_path(root: Path, kind: str) -> Path:

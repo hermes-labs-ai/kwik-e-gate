@@ -11,10 +11,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from hermes_gate import init_repo
-from hermes_gate.engine import fast
-from hermes_gate.gitstate import ContentReadError, git_dir
-from hermes_gate.init_repo import initialize, uninstall, verify_runner
+from kwik_e_gate import init_repo
+from kwik_e_gate.engine import fast
+from kwik_e_gate.gitstate import ContentReadError, git_dir
+from kwik_e_gate.init_repo import initialize, uninstall, verify_runner
 
 
 def git(root: Path, *args: str) -> None:
@@ -134,7 +134,7 @@ def test_init_generates_checksum_bound_runner_and_rollback(tmp_path: Path) -> No
     (root / "src").mkdir()
     outcome = initialize(root)
     assert outcome["status"] == "PASS"
-    manifest_path = git_dir(root) / "hermes-gate" / "install.json"
+    manifest_path = git_dir(root) / "kwik-e-gate" / "install.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert not (root / ".hermes" / "install.json").exists()
     runner = root / ".hermes" / "hermes_gate_runner.py"
@@ -210,8 +210,8 @@ def test_init_parks_without_manifest_when_post_write_snapshot_is_incomplete(
     assert profile.read_text(encoding="utf-8") == "owner profile\n"
     assert not (root / ".hermes" / "hermes_gate_runner.py").exists()
     assert not (root / ".github" / "workflows" / "hermes-quality.yml").exists()
-    assert not (git_dir(root) / "hermes-gate" / "install.json").exists()
-    assert not (git_dir(root) / "hermes-gate" / "baseline.json").exists()
+    assert not (git_dir(root) / "kwik-e-gate" / "install.json").exists()
+    assert not (git_dir(root) / "kwik-e-gate" / "baseline.json").exists()
 
 
 def test_uninstall_preflights_all_targets_before_restoring_any(tmp_path: Path) -> None:
@@ -231,23 +231,29 @@ def test_uninstall_preflights_all_targets_before_restoring_any(tmp_path: Path) -
 
     assert outcome["status"] == "PARKED"
     assert profile.read_text(encoding="utf-8") != "owner profile\n"
-    assert (git_dir(root) / "hermes-gate" / "install.json").exists()
+    assert (git_dir(root) / "kwik-e-gate" / "install.json").exists()
 
 
-def test_uninstall_accepts_legacy_worktree_manifest(tmp_path: Path) -> None:
+@pytest.mark.parametrize("foreign_path", [".hermes/install.json", ".git/hermes-gate/install.json"])
+def test_uninstall_preserves_manifest_without_kwik_ownership(
+    tmp_path: Path, foreign_path: str,
+) -> None:
     root = tmp_path / "repo"
     root.mkdir()
     git(root, "init", "-q")
     assert initialize(root)["status"] == "PASS"
-    current = git_dir(root) / "hermes-gate" / "install.json"
-    legacy = root / ".hermes" / "install.json"
+    current = git_dir(root) / "kwik-e-gate" / "install.json"
+    legacy = root / foreign_path
+    legacy.parent.mkdir(exist_ok=True)
     legacy.write_bytes(current.read_bytes())
     current.unlink()
 
     outcome = uninstall(root)
 
-    assert outcome["status"] == "PASS"
-    assert not legacy.exists()
+    assert outcome["status"] == "NOT_CONFIGURED"
+    assert legacy.exists()
+    assert (root / ".hermes/gate.toml").exists()
+    assert initialize(root, force=True)["status"] == "PARKED"
 
 
 def test_generated_runner_and_central_fast_have_status_parity(tmp_path: Path) -> None:
@@ -319,7 +325,7 @@ def test_init_rolls_back_truncation_before_manifest_read(
             assert path.read_bytes() == b"owner bytes\n"
         else:
             assert not path.exists()
-    state = git_dir(root) / "hermes-gate"
+    state = git_dir(root) / "kwik-e-gate"
     assert not (state / "install.json").exists()
     assert not (state / "baseline.json").exists()
 
@@ -360,7 +366,7 @@ def test_init_force_refuses_external_integration_symlink(tmp_path: Path, relativ
     assert outcome["status"] == "PARKED"
     assert target.is_symlink()
     assert external.read_bytes() == b"owner bytes\n"
-    assert not (git_dir(root) / "hermes-gate" / "install.json").exists()
+    assert not (git_dir(root) / "kwik-e-gate" / "install.json").exists()
 
 
 @pytest.mark.parametrize("relative", [
@@ -387,7 +393,7 @@ def test_uninstall_refuses_external_integration_symlink(tmp_path: Path, relative
     assert outcome["status"] == "PARKED"
     assert target.is_symlink()
     assert external.read_bytes() == generated
-    assert (git_dir(root) / "hermes-gate" / "install.json").exists()
+    assert (git_dir(root) / "kwik-e-gate" / "install.json").exists()
 
 
 def test_uninstall_refuses_external_integration_parent(tmp_path: Path) -> None:
@@ -408,7 +414,7 @@ def test_uninstall_refuses_external_integration_parent(tmp_path: Path) -> None:
     assert outcome["status"] == "PARKED"
     assert (outside / "gate.toml").read_bytes() == generated
     assert (outside / "hermes_gate_runner.py").exists()
-    assert (git_dir(root) / "hermes-gate" / "install.json").exists()
+    assert (git_dir(root) / "kwik-e-gate" / "install.json").exists()
 
 
 def test_init_force_refuses_external_backup_destination(tmp_path: Path) -> None:
@@ -418,7 +424,7 @@ def test_init_force_refuses_external_backup_destination(tmp_path: Path) -> None:
     profile = root / ".hermes" / "gate.toml"
     profile.parent.mkdir()
     profile.write_bytes(b"owner profile\n")
-    backup = git_dir(root) / "hermes-gate" / "install-backup" / ".hermes" / "gate.toml"
+    backup = git_dir(root) / "kwik-e-gate" / "install-backup" / ".hermes" / "gate.toml"
     backup.parent.mkdir(parents=True)
     external = tmp_path / "outside-backup"
     external.write_bytes(b"outside sentinel\n")
@@ -429,7 +435,7 @@ def test_init_force_refuses_external_backup_destination(tmp_path: Path) -> None:
     assert outcome["status"] == "PARKED"
     assert external.read_bytes() == b"outside sentinel\n"
     assert profile.read_bytes() == b"owner profile\n"
-    assert not (git_dir(root) / "hermes-gate" / "install.json").exists()
+    assert not (git_dir(root) / "kwik-e-gate" / "install.json").exists()
 
 
 def test_uninstall_refuses_symlinked_backup_source(tmp_path: Path) -> None:
@@ -441,7 +447,7 @@ def test_uninstall_refuses_symlinked_backup_source(tmp_path: Path) -> None:
     profile.write_bytes(b"owner profile\n")
     assert initialize(root, force=True)["status"] == "PASS"
     generated = profile.read_bytes()
-    backup = git_dir(root) / "hermes-gate" / "install-backup" / ".hermes" / "gate.toml"
+    backup = git_dir(root) / "kwik-e-gate" / "install-backup" / ".hermes" / "gate.toml"
     external = tmp_path / "outside-backup"
     external.write_bytes(backup.read_bytes())
     backup.unlink()
@@ -451,7 +457,7 @@ def test_uninstall_refuses_symlinked_backup_source(tmp_path: Path) -> None:
 
     assert outcome["status"] == "PARKED"
     assert profile.read_bytes() == generated
-    assert (git_dir(root) / "hermes-gate" / "install.json").exists()
+    assert (git_dir(root) / "kwik-e-gate" / "install.json").exists()
 
 
 def test_init_refuses_external_integration_parent(tmp_path: Path) -> None:
@@ -466,14 +472,14 @@ def test_init_refuses_external_integration_parent(tmp_path: Path) -> None:
 
     assert outcome["status"] == "PARKED"
     assert not (outside / "gate.toml").exists()
-    assert not (git_dir(root) / "hermes-gate" / "install.json").exists()
+    assert not (git_dir(root) / "kwik-e-gate" / "install.json").exists()
 
 
 def test_init_refuses_metadata_state_alias_outside_git_dir(tmp_path: Path) -> None:
     root = tmp_path / "repo"
     root.mkdir()
     git(root, "init", "-q")
-    state = git_dir(root) / "hermes-gate"
+    state = git_dir(root) / "kwik-e-gate"
     outside = tmp_path / "outside-state"
     outside.mkdir()
     state.symlink_to(outside, target_is_directory=True)
@@ -491,7 +497,7 @@ def test_verify_and_uninstall_refuse_aliased_metadata_state(tmp_path: Path) -> N
     root.mkdir()
     git(root, "init", "-q")
     assert initialize(root)["status"] == "PASS"
-    state = git_dir(root) / "hermes-gate"
+    state = git_dir(root) / "kwik-e-gate"
     outside = tmp_path / "outside-state"
     state.rename(outside)
     state.symlink_to(outside, target_is_directory=True)
@@ -509,7 +515,7 @@ def test_init_refuses_aliased_baseline_state_file(tmp_path: Path) -> None:
     root = tmp_path / "repo"
     root.mkdir()
     git(root, "init", "-q")
-    state = git_dir(root) / "hermes-gate"
+    state = git_dir(root) / "kwik-e-gate"
     state.mkdir()
     external = tmp_path / "outside-baseline"
     external.write_bytes(b"owner baseline\n")
@@ -527,7 +533,7 @@ def test_init_refuses_aliased_backup_directory_without_existing_targets(tmp_path
     root = tmp_path / "repo"
     root.mkdir()
     git(root, "init", "-q")
-    state = git_dir(root) / "hermes-gate"
+    state = git_dir(root) / "kwik-e-gate"
     state.mkdir()
     outside = tmp_path / "outside-backups"
     outside.mkdir()
@@ -552,7 +558,7 @@ def test_uninstall_refuses_missing_or_altered_recorded_backup(
     profile.write_bytes(b"owner profile\n")
     assert initialize(root, force=True)["status"] == "PASS"
     generated = profile.read_bytes()
-    backup = git_dir(root) / "hermes-gate" / "install-backup" / ".hermes" / "gate.toml"
+    backup = git_dir(root) / "kwik-e-gate" / "install-backup" / ".hermes" / "gate.toml"
     if tamper == "missing":
         backup.unlink()
     else:
@@ -562,7 +568,7 @@ def test_uninstall_refuses_missing_or_altered_recorded_backup(
 
     assert outcome["status"] == "PARKED"
     assert profile.read_bytes() == generated
-    assert (git_dir(root) / "hermes-gate" / "install.json").exists()
+    assert (git_dir(root) / "kwik-e-gate" / "install.json").exists()
 
 
 def test_uninstall_refuses_unrecorded_backup(tmp_path: Path) -> None:
@@ -572,7 +578,7 @@ def test_uninstall_refuses_unrecorded_backup(tmp_path: Path) -> None:
     assert initialize(root)["status"] == "PASS"
     profile = root / ".hermes" / "gate.toml"
     generated = profile.read_bytes()
-    backup = git_dir(root) / "hermes-gate" / "install-backup" / ".hermes" / "gate.toml"
+    backup = git_dir(root) / "kwik-e-gate" / "install-backup" / ".hermes" / "gate.toml"
     backup.parent.mkdir(parents=True, exist_ok=True)
     backup.write_bytes(b"unrecorded backup\n")
 
@@ -580,7 +586,7 @@ def test_uninstall_refuses_unrecorded_backup(tmp_path: Path) -> None:
 
     assert outcome["status"] == "PARKED"
     assert profile.read_bytes() == generated
-    assert (git_dir(root) / "hermes-gate" / "install.json").exists()
+    assert (git_dir(root) / "kwik-e-gate" / "install.json").exists()
 
 
 def test_uninstall_rejects_manifest_traversal_before_removing_files(tmp_path: Path) -> None:
@@ -590,7 +596,7 @@ def test_uninstall_rejects_manifest_traversal_before_removing_files(tmp_path: Pa
     assert initialize(root)["status"] == "PASS"
     external = tmp_path / "outside"
     external.write_bytes(b"outside sentinel\n")
-    manifest_path = git_dir(root) / "hermes-gate" / "install.json"
+    manifest_path = git_dir(root) / "kwik-e-gate" / "install.json"
     manifest = json.loads(manifest_path.read_text())
     manifest["files"] = {"../outside": hashlib.sha256(external.read_bytes()).hexdigest()}
     manifest_path.write_text(json.dumps(manifest))
@@ -607,7 +613,7 @@ def test_uninstall_rejects_truncated_v1_manifest_without_partial_removal(tmp_pat
     root.mkdir()
     git(root, "init", "-q")
     assert initialize(root)["status"] == "PASS"
-    manifest_path = git_dir(root) / "hermes-gate" / "install.json"
+    manifest_path = git_dir(root) / "kwik-e-gate" / "install.json"
     manifest = json.loads(manifest_path.read_text())
     del manifest["files"][".hermes/hermes_gate_runner.py"]
     manifest_path.write_text(json.dumps(manifest))
@@ -629,7 +635,7 @@ def test_repeat_force_init_preserves_original_backup_and_witness(tmp_path: Path)
     profile.parent.mkdir()
     profile.write_bytes(b"owner profile\n")
     assert initialize(root, force=True)["status"] == "PASS"
-    state = git_dir(root) / "hermes-gate"
+    state = git_dir(root) / "kwik-e-gate"
     backup = state / "install-backup" / ".hermes" / "gate.toml"
     original_manifest = (state / "install.json").read_bytes()
     generated = profile.read_bytes()
@@ -652,7 +658,7 @@ def test_uninstall_then_fresh_init_remains_reversible(tmp_path: Path) -> None:
     profile.parent.mkdir()
     profile.write_bytes(b"owner profile\n")
     assert initialize(root, force=True)["status"] == "PASS"
-    backup = git_dir(root) / "hermes-gate" / "install-backup" / ".hermes" / "gate.toml"
+    backup = git_dir(root) / "kwik-e-gate" / "install-backup" / ".hermes" / "gate.toml"
     assert uninstall(root)["status"] == "PASS"
     assert profile.read_bytes() == b"owner profile\n"
     assert not backup.exists()
@@ -667,7 +673,7 @@ def test_init_parks_on_stale_backup_without_an_existing_target(tmp_path: Path) -
     root = tmp_path / "repo"
     root.mkdir()
     git(root, "init", "-q")
-    backup = git_dir(root) / "hermes-gate" / "install-backup" / ".hermes" / "gate.toml"
+    backup = git_dir(root) / "kwik-e-gate" / "install-backup" / ".hermes" / "gate.toml"
     backup.parent.mkdir(parents=True)
     backup.write_bytes(b"owner bytes from an older installation\n")
 
@@ -675,7 +681,7 @@ def test_init_parks_on_stale_backup_without_an_existing_target(tmp_path: Path) -
 
     assert outcome["status"] == "PARKED"
     assert backup.read_bytes() == b"owner bytes from an older installation\n"
-    assert not (git_dir(root) / "hermes-gate" / "install.json").exists()
+    assert not (git_dir(root) / "kwik-e-gate" / "install.json").exists()
     assert not (root / ".hermes" / "gate.toml").exists()
 
 
@@ -686,14 +692,14 @@ def test_force_init_reuses_only_a_matching_owner_backup(tmp_path: Path) -> None:
     profile = root / ".hermes" / "gate.toml"
     profile.parent.mkdir()
     profile.write_bytes(b"owner profile\n")
-    backup = git_dir(root) / "hermes-gate" / "install-backup" / ".hermes" / "gate.toml"
+    backup = git_dir(root) / "kwik-e-gate" / "install-backup" / ".hermes" / "gate.toml"
     backup.parent.mkdir(parents=True)
     backup.write_bytes(b"different older owner\n")
 
     assert initialize(root, force=True)["status"] == "PARKED"
     assert profile.read_bytes() == b"owner profile\n"
     assert backup.read_bytes() == b"different older owner\n"
-    assert not (git_dir(root) / "hermes-gate" / "install.json").exists()
+    assert not (git_dir(root) / "kwik-e-gate" / "install.json").exists()
 
     backup.write_bytes(b"owner profile\n")
     assert initialize(root, force=True)["status"] == "PASS"
@@ -707,7 +713,7 @@ def test_uninstall_refuses_external_legacy_manifest_parent(tmp_path: Path) -> No
     root.mkdir()
     git(root, "init", "-q")
     assert initialize(root)["status"] == "PASS"
-    current = git_dir(root) / "hermes-gate" / "install.json"
+    current = git_dir(root) / "kwik-e-gate" / "install.json"
     outside = tmp_path / "outside-hermes"
     (root / ".hermes").rename(outside)
     (outside / "install.json").write_bytes(current.read_bytes())
@@ -716,7 +722,7 @@ def test_uninstall_refuses_external_legacy_manifest_parent(tmp_path: Path) -> No
 
     outcome = uninstall(root)
 
-    assert outcome["status"] == "PARKED"
+    assert outcome["status"] == "NOT_CONFIGURED"
     assert (outside / "install.json").exists()
     assert (outside / "hermes_gate_runner.py").exists()
 
@@ -734,5 +740,5 @@ def test_init_and_uninstall_linked_worktree_keep_git_metadata_placement(tmp_path
     assert (linked / ".git").is_file()
 
     assert initialize(linked)["status"] == "PASS"
-    assert (git_dir(linked) / "hermes-gate" / "install.json").exists()
+    assert (git_dir(linked) / "kwik-e-gate" / "install.json").exists()
     assert uninstall(linked)["status"] == "PASS"

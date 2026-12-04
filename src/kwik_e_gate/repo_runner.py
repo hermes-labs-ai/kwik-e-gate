@@ -118,7 +118,7 @@ def run(
     root = (root or _root()).resolve()
     config_path = root / ".hermes" / "gate.toml"
     if not config_path.is_file():
-        return _result(mode, "NOT_CONFIGURED", started, [], "run hermes-gate init")
+        return _result(mode, "NOT_CONFIGURED", started, [], "run kwik-e-gate init")
     try:
         config = tomllib.loads(config_path.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as exc:

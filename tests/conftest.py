@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import pytest
 
-from hermes_gate.repo_runner import BASE_ENV, RANGE_ENV
+from kwik_e_gate.repo_runner import BASE_ENV, RANGE_ENV
 
 
 @pytest.fixture(autouse=True)

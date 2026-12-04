@@ -25,7 +25,7 @@ from .workflow import run as run_workflow
 from .workflow import verify as verify_workflow
 
 
-def parser(prog: str = "hermes-gate") -> argparse.ArgumentParser:
+def parser(prog: str = "kwik-e-gate") -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(
         prog=prog, description="KWIK-E-GATE: local checks, PASS/FAIL, content-bound receipts"
     )
@@ -65,7 +65,7 @@ def parser(prog: str = "hermes-gate") -> argparse.ArgumentParser:
     return root
 
 
-def main(argv: list[str] | None = None, *, prog: str = "hermes-gate") -> int:
+def main(argv: list[str] | None = None, *, prog: str = "kwik-e-gate") -> int:
     args = parser(prog).parse_args(argv)
     if args.command == "run":
         return _emit(run_workflow(

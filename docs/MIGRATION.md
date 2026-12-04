@@ -2,19 +2,17 @@
 
 ## Current status
 
-This checkout is an **unreleased 0.4.0 candidate**. Public PyPI/GitHub latest is
-0.1.7 as verified 2026-09-29. The JS checkout is an **unreleased 0.4.0 candidate**;
-public npm/GitHub latest is 0.3.2. Nothing has been published by this consolidation.
-The product repository is now `hermes-labs-ai/kwik-e-gate`. Its new PyPI install name
-`kwik-e-gate` is prepared in source but is not yet registered or published.
+This is an unreleased 0.4.0 candidate for the Python core and JS adapter.
+Kwik-e-gate has its own package, import and commands. Hermes Gate 0.1.7 and
+npm `quick-gate` 0.3.2 are the current published packages.
 
 ## Existing users
 
 | Surface | Migration |
 | --- | --- |
-| New PyPI `kwik-e-gate`, CLI `kwik-e-gate` | Product install and command after 0.4.0 publication; the small install package depends on the same-version `hermes-gate` engine |
-| PyPI `hermes-gate`, import `hermes_gate` | Preserved; upgrade the same distribution |
-| `hermes-gate` and `kwik-gate` CLIs | Preserved as entry points to the same engine |
+| PyPI `kwik-e-gate`, import `kwik_e_gate` | Standalone Python core with no runtime dependencies |
+| PyPI `hermes-gate`, import `hermes_gate` and command `hermes-gate` | Owned by the separate Hermes Gate release |
+| `kwik-e-gate` and `kwik-gate` commands | Both run the Kwik-e-gate CLI |
 | `fast/full/review/boundary` status API | Preserved, with stronger evidence validation |
 | `.hermes/gate.toml` | Preserved; no automatic rewrite/installation |
 | Old receipts | Rerun checks; receipts without complete binding cannot be reused |
@@ -51,8 +49,9 @@ enrollment witness.
 
 Do not run `init --force` merely to upgrade: it parks when a current or legacy install
 manifest marks the repository as enrolled, preserving the original owner backup.
-Uninstall first only while installed files still match; otherwise resolve owner edits
-manually. A successful uninstall now removes its recorded backup copies. Leftover
+Kwik-e-gate uses its own `kwik-e-gate/` directory under Git metadata. Its uninstall
+requires a Kwik-e-gate manifest and matching installed bytes. For an ambiguous older
+installation, record the owner and resolve its integration before enrolling again. A successful uninstall now removes its recorded backup copies. Leftover
 backup copies from an older version or interrupted rollback are reused only when
 the corresponding owner file has identical bytes; mismatches and orphaned backups
 park until resolved. Existing profiles/CI remain valid; adopt new generated CI,
@@ -75,13 +74,13 @@ repository is the active source. The original
 for their historical Actions, plugins, tags, releases, and users. No repository was
 renamed and no stars were transferred.
 
-The new `kwik-e-gate` PyPI distribution contains no second engine. It depends exactly
-on the same-version `hermes-gate` distribution, which owns the `hermes_gate` import,
-receipt engine, and all three CLI entry points. This direction preserves upgrades from
-published `hermes-gate` 0.1.7 without two wheels writing the same module files.
-Publish both distributions in lockstep. A `kwik-e-gate` release must never point to
-an older engine version. npm `quick-gate` remains a standalone JS CLI/API and optional
-diagnostics adapter; `pygate-ci` remains a separate optional Python adapter.
+Install both Python products in one environment when needed. Kwik-e-gate
+owns its package and entry points, including `kwik-e-gate-claude-review`.
+Package uninstall removes only that distribution. For optional host hooks and
+generated project integration, choose one tool to govern a repository's profile.
+Each installation keeps its own receipt and rollback records.
+npm `quick-gate` remains a standalone JS CLI/API and optional diagnostics
+adapter. `pygate-ci` remains a separate optional Python adapter.
 
 GitHub does not redirect hosted Action calls after a repository rename, so preserving
 the original repository URLs protects existing Action pins. The new source-pinned core
@@ -107,8 +106,8 @@ Adopted repositories also require their own Gate fast/review/full receipts at bo
 ## Publication sequence
 
 1. Review and merge the combined candidate using repository checks and exact receipts.
-   Before creating a tag, verify the npm publisher and **both** PyPI trusted-publisher
-   bindings against the new repository, `publish-core.yml`, and the protected `pypi`
+   Before creating a tag, verify the npm publisher and the `kwik-e-gate` PyPI trusted-publisher
+   binding against the new repository, `publish-core.yml`, and the protected `pypi`
    environment. The new `kwik-e-gate` project needs a pending publisher; its current
    404 response does not reserve the name. Tag creation is a publishing boundary.
 2. Set the actual release date in citation metadata in the reviewed source, then create
@@ -119,16 +118,14 @@ Adopted repositories also require their own Gate fast/review/full receipts at bo
    Verify package/lock/plugin parity, runtime exports/bin paths, and a fresh install's
    passing/failing gate and deterministic-default repair. Preserve the historical tags.
 4. Publish the GitHub `v0.4.0` release only after source and artifact acceptance.
-   **The `release: published` event triggers `publish-core.yml` for PyPI.** It builds
-   and verifies both distributions before upload, publishes `hermes-gate` first, then
-   publishes `kwik-e-gate` only after the engine job succeeds. Each publication job
-   rechecks its downloaded artifact and current PyPI version after environment approval.
-5. Read back PyPI `hermes-gate` **0.4.0** and `kwik-e-gate` **0.4.0**, all publish jobs,
-   and the GitHub release. In a fresh environment, install `kwik-e-gate==0.4.0`, run
-   `kwik-e-gate run`, export and verify a receipt on a disposable repository. Repeat
-   from an environment with published `hermes-gate==0.1.7` to prove its import and CLI
-   survive upgrade. Test the source-pinned Action's `mode: full` outputs before
-   recommending a release pin. The root Action retains its historical JS interface.
+   The `release: published` event triggers `publish-core.yml` for the single
+   `kwik-e-gate` PyPI distribution. It rechecks the downloaded artifacts and
+   current PyPI version after environment approval.
+5. Read back `kwik-e-gate` 0.4.0 on PyPI and the GitHub release. In a fresh
+   environment install both Python distributions, run both commands, and verify
+   that removing either package leaves the other usable. Run a passing and a
+   failing hosted source Action and download the corresponding receipts before
+   recommending the pin. The root Action retains its historical JS interface.
 6. Update README/skill released-state wording only after each corresponding publication
    is observed. The combined adapter CI uses this checkout's JS source; historical Action
    references remain supported. A failed publication is a partial release to investigate,

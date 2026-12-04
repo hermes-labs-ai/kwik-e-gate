@@ -1,6 +1,5 @@
 """Fail closed when a downloaded release wheel is older than a published version."""
 
-import argparse
 import email
 import json
 from pathlib import Path
@@ -9,6 +8,8 @@ from urllib.request import urlopen
 from zipfile import ZipFile
 
 from packaging.version import Version
+
+PROJECT = "kwik-e-gate"
 
 
 def check_version(candidate: str, releases: dict) -> None:
@@ -19,30 +20,27 @@ def check_version(candidate: str, releases: dict) -> None:
         raise ValueError(f"Refusing superseded {version}: PyPI already contains {max(newer)}")
 
 
-def fetch_releases(project: str) -> dict:
+def fetch_releases() -> dict:
     try:
-        with urlopen(f"https://pypi.org/pypi/{project}/json", timeout=30) as response:
+        with urlopen(f"https://pypi.org/pypi/{PROJECT}/json", timeout=30) as response:
             return json.load(response)["releases"]
     except HTTPError as exc:
-        if project != "kwik-e-gate" or exc.code != 404:
+        if exc.code != 404:
             raise
         return {}
 
 
 def main() -> None:
     """Validate the sole downloaded wheel against current PyPI releases."""
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--project", choices=("hermes-gate", "kwik-e-gate"), default="hermes-gate")
-    project = parser.parse_args().project
     wheels = list(Path("dist").glob("*.whl"))
     if len(wheels) != 1:
         raise ValueError("Expected exactly one release wheel")
     with ZipFile(wheels[0]) as wheel:
         metadata_path, = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]
         metadata = email.message_from_bytes(wheel.read(metadata_path))
-    if metadata["Name"] != project:
-        raise ValueError(f"Expected a {project} wheel")
-    check_version(metadata["Version"], fetch_releases(project))
+    if metadata["Name"] != PROJECT:
+        raise ValueError(f"Expected a {PROJECT} wheel")
+    check_version(metadata["Version"], fetch_releases())
 
 
 if __name__ == "__main__":

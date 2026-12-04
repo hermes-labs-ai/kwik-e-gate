@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from hermes_gate.init_repo import ACTION_VERSIONS, initialize
-from hermes_gate.init_repo import _workflow as init_repo_workflow
-from hermes_gate.repo_runner import _execute, run
+from kwik_e_gate.init_repo import ACTION_VERSIONS, initialize
+from kwik_e_gate.init_repo import _workflow as init_repo_workflow
+from kwik_e_gate.repo_runner import _execute, run
 
 
 @pytest.mark.parametrize("stream", ["stdout", "stderr"])
@@ -121,7 +121,7 @@ globs = ["**/*.py"]
 
 
 def test_unsupported_runner_runtime_has_actionable_error(tmp_path: Path) -> None:
-    runner = Path(__file__).parents[1] / "src/hermes_gate/repo_runner.py"
+    runner = Path(__file__).parents[1] / "src/kwik_e_gate/repo_runner.py"
     proc = subprocess.run(
         [sys.executable, "-c", "import runpy,sys; sys.version_info=(3,10,0); runpy.run_path(sys.argv[1])", str(runner)],
         cwd=tmp_path, capture_output=True, text=True, check=False,
@@ -179,7 +179,7 @@ globs = ["**/*"]
 """,
         encoding="utf-8",
     )
-    runner = Path(__file__).parents[1] / "src/hermes_gate/repo_runner.py"
+    runner = Path(__file__).parents[1] / "src/kwik_e_gate/repo_runner.py"
     (hermes / "hermes_gate_runner.py").write_bytes(runner.read_bytes())
     (root / "clean.txt").write_text("baseline\n", encoding="utf-8")
     _git(root, "add", ".")
@@ -351,7 +351,7 @@ def _staged_fixture(root: Path, stages: str, mode_table: str = "full") -> None:
     (hermes / "gate.toml").write_text(
         'version = 1\n[gate]\nexclusions = [".git/**"]\n' + stages, encoding="utf-8"
     )
-    runner = Path(__file__).parents[1] / "src/hermes_gate/repo_runner.py"
+    runner = Path(__file__).parents[1] / "src/kwik_e_gate/repo_runner.py"
     (hermes / "hermes_gate_runner.py").write_bytes(runner.read_bytes())
     (root / "touched.txt").write_text("content\n", encoding="utf-8")
 
@@ -485,7 +485,7 @@ def test_generated_runner_carries_the_review_range_interface(tmp_path: Path) -> 
     (tmp_path / "module.py").write_text("value = 1\n", encoding="utf-8")
     assert initialize(tmp_path)["status"] == "PASS"
     copied = (tmp_path / ".hermes/hermes_gate_runner.py").read_bytes()
-    source = (Path(__file__).parents[1] / "src/hermes_gate/repo_runner.py").read_bytes()
+    source = (Path(__file__).parents[1] / "src/kwik_e_gate/repo_runner.py").read_bytes()
     assert copied == source, "init must copy the runner byte-for-byte"
     assert b"HERMES_GATE_BASE" in copied and b"--all" in copied
 
@@ -539,7 +539,7 @@ def test_fixture_repositories_do_not_inherit_the_enclosing_gate_range(
     """pytest runs as a gate stage, so the ambient range must not leak into fixtures."""
     import os
 
-    from hermes_gate.repo_runner import BASE_ENV, RANGE_ENV
+    from kwik_e_gate.repo_runner import BASE_ENV, RANGE_ENV
 
     assert BASE_ENV not in os.environ and RANGE_ENV not in os.environ
     _range_fixture(tmp_path)
@@ -552,7 +552,7 @@ def test_runner_tests_survive_an_enclosing_pull_request_base(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Simulate CI: an unrelated base in the environment must not reach the fixture."""
-    from hermes_gate.repo_runner import BASE_ENV
+    from kwik_e_gate.repo_runner import BASE_ENV
 
     monkeypatch.setenv(BASE_ENV, "f" * 40)
     base = _range_fixture(tmp_path)

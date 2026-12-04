@@ -95,7 +95,7 @@ def run_adapter(
             "checks": [],
             "command_versions": {adapter.name: adapter.version},
         }
-    state_dir = git_dir(root) / "hermes-gate" / "adapters" / adapter.name / mode
+    state_dir = git_dir(root) / "kwik-e-gate" / "adapters" / adapter.name / mode
     state_dir.mkdir(parents=True, exist_ok=True)
     snapshot_paths = list(checked_paths)
     if adapter.name == "quick-gate":

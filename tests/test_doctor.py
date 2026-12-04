@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_gate.doctor import _provider_auth_status, diagnose
-from hermes_gate.execution import Execution
+from kwik_e_gate.doctor import _provider_auth_status, diagnose
+from kwik_e_gate.execution import Execution
 
 PROFILE = """version = 1
 [gate]
@@ -60,7 +60,7 @@ def test_diagnose_reports_unsupported_review_provider_as_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = _repo(tmp_path, provider="hermes-pr-review", argv=["hermes-pr-review"])
-    monkeypatch.setattr("hermes_gate.doctor._provider_executable", lambda name, root: None)
+    monkeypatch.setattr("kwik_e_gate.doctor._provider_executable", lambda name, root: None)
 
     report = diagnose(root)
 
@@ -78,7 +78,7 @@ def test_diagnose_probes_the_configured_review_executable(
     def missing(name: str, root: Path | None) -> None:
         looked_up.append(name)
 
-    monkeypatch.setattr("hermes_gate.doctor._provider_executable", missing)
+    monkeypatch.setattr("kwik_e_gate.doctor._provider_executable", missing)
 
     report = diagnose(root)
 
@@ -95,14 +95,14 @@ def test_diagnose_reports_auth_for_the_configured_review_executable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = _repo(tmp_path, provider="coderabbit", argv=["cr", "review", "--agent"])
-    monkeypatch.setattr("hermes_gate.doctor._provider_executable", lambda name, root: "/opt/bin/cr")
+    monkeypatch.setattr("kwik_e_gate.doctor._provider_executable", lambda name, root: "/opt/bin/cr")
     calls: list[list[str]] = []
 
     def probe(argv: list[str], **kwargs: object) -> Execution:
         calls.append(list(argv))
         return Execution(tuple(argv), 0, 1, '{"authenticated": true}', "")
 
-    monkeypatch.setattr("hermes_gate.doctor.run_argv", probe)
+    monkeypatch.setattr("kwik_e_gate.doctor.run_argv", probe)
 
     report = diagnose(root)
 

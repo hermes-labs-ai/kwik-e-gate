@@ -6,7 +6,7 @@ import shlex
 
 import pytest
 
-from hermes_gate.command_detection import (
+from kwik_e_gate.command_detection import (
     BoundaryAction,
     detect_boundary_action,
     detect_boundary_command,

@@ -58,12 +58,12 @@ def main() -> int:
         export = Path(runner_temp) / f"kwik-e-gate-{uuid.uuid4().hex}.receipt.json"
         if sys.version_info < (3, 11):
             raise RuntimeError("kwik-e-gate requires Python 3.11 or newer")
-        if not all((SOURCE / "hermes_gate" / name).is_file()
+        if not all((SOURCE / "kwik_e_gate" / name).is_file()
                    for name in ("__init__.py", "workflow.py")):
             raise RuntimeError("the Action's pinned core source is missing")
-        from hermes_gate import workflow
+        from kwik_e_gate import workflow
 
-        if Path(workflow.__file__).resolve() != (SOURCE / "hermes_gate/workflow.py").resolve():
+        if Path(workflow.__file__).resolve() != (SOURCE / "kwik_e_gate/workflow.py").resolve():
             raise RuntimeError("the imported core is not the Action's pinned source")
 
         result = workflow.run(

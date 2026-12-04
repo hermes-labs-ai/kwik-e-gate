@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_gate.cli import main
-from hermes_gate.delegate_judge import judge, read_request
+from kwik_e_gate.cli import main
+from kwik_e_gate.delegate_judge import judge, read_request
 
 
 def git(root: Path, *args: str) -> None:
@@ -148,7 +148,7 @@ def test_failure_feedback_omits_raw_stdout(repo: Path) -> None:
 
 def test_missing_profile_is_error(repo: Path) -> None:
     outcome = judge(request(repo))
-    assert outcome == {"verdict": "error", "feedback": "gate not configured: run hermes-gate init"}
+    assert outcome == {"verdict": "error", "feedback": "gate not configured: run kwik-e-gate init"}
 
 
 def test_workspace_not_a_repository_is_error(tmp_path: Path) -> None:
@@ -337,7 +337,7 @@ def test_cli_delegate_judge_internal_error_does_not_leak_exception_text(
     def explode(_request: dict[str, object]) -> dict[str, str]:
         raise RuntimeError(f"credential {secret_marker} rejected")
 
-    monkeypatch.setattr("hermes_gate.cli.delegate_judge", explode)
+    monkeypatch.setattr("kwik_e_gate.cli.delegate_judge", explode)
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(request(tmp_path))))
     exit_code = main(["delegate-judge"])
     raw = capsys.readouterr().out

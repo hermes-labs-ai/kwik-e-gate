@@ -12,7 +12,7 @@ In the consolidation run this produced a failed fast gate and a truncated JSON
 report. The JavaScript/Python adapter AGENTS warnings were separate, pre-existing
 priority/context issues and were also resolved.
 
-The fix in `src/hermes_gate/engine.py` filters scanner arguments to existing
+The fix in `src/kwik_e_gate/engine.py` filters scanner arguments to existing
 paths that match the configured trigger globs. The regression is
 `tests/test_workflow.py::test_instruction_scanner_receives_only_declared_trigger_paths`.
 

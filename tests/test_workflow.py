@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from hermes_gate.cli import kwik_e_main, kwik_main
-from hermes_gate.engine import fast, full
-from hermes_gate.receipts import receipt_path, valid_receipt
-from hermes_gate.workflow import run, verify
+from kwik_e_gate.cli import kwik_e_main, kwik_main
+from kwik_e_gate.engine import fast, full
+from kwik_e_gate.receipts import receipt_path, valid_receipt
+from kwik_e_gate.workflow import run, verify
 
 
 def git(root: Path, *args: str) -> None:
@@ -171,7 +171,7 @@ def test_export_inside_repository_is_rejected_with_receipt(repo: Path) -> None:
 
 
 def test_storage_failure_still_emits_failure_receipt(repo: Path, monkeypatch) -> None:
-    monkeypatch.setattr("hermes_gate.workflow._atomic_json", lambda *_: (_ for _ in ()).throw(
+    monkeypatch.setattr("kwik_e_gate.workflow._atomic_json", lambda *_: (_ for _ in ()).throw(
         OSError("disk unavailable")
     ))
     result = run(repo, mode="fast")
@@ -182,7 +182,7 @@ def test_storage_failure_still_emits_failure_receipt(repo: Path, monkeypatch) ->
 
 def test_product_cli_needs_no_reviewer(repo: Path, monkeypatch, capsys) -> None:
     monkeypatch.chdir(repo)
-    monkeypatch.setattr("hermes_gate.engine.review", lambda *_: pytest.fail("review invoked"))
+    monkeypatch.setattr("kwik_e_gate.engine.review", lambda *_: pytest.fail("review invoked"))
     assert kwik_e_main(["run"]) == 0
     assert json.loads(capsys.readouterr().out)["receipt"]["status"] == "PASS"
     assert kwik_e_main(["verify"]) == 0
@@ -195,12 +195,12 @@ def test_product_cli_needs_no_reviewer(repo: Path, monkeypatch, capsys) -> None:
 
 def test_missing_receipt_verification_creates_no_runtime_state(repo: Path) -> None:
     assert verify(repo)["status"] == "FAIL"
-    assert not (repo / ".git/hermes-gate").exists()
+    assert not (repo / ".git/kwik-e-gate").exists()
 
 
 def test_missing_git_still_emits_failure_receipt(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
-    monkeypatch.setattr("hermes_gate.workflow.repo_root", lambda *_: (_ for _ in ()).throw(
+    monkeypatch.setattr("kwik_e_gate.workflow.repo_root", lambda *_: (_ for _ in ()).throw(
         FileNotFoundError("git unavailable")
     ))
     result = run(tmp_path)
@@ -210,8 +210,8 @@ def test_missing_git_still_emits_failure_receipt(tmp_path: Path, monkeypatch) ->
 
 
 def test_real_js_adapter_roundtrip(tmp_path: Path) -> None:
-    from hermes_gate.adapters import run_adapter
-    from hermes_gate.config import AdapterSpec
+    from kwik_e_gate.adapters import run_adapter
+    from kwik_e_gate.config import AdapterSpec
 
     cli = os.environ.get("KWIK_QUICK_GATE_CLI")
     if not cli:
@@ -256,8 +256,8 @@ def test_full_on_clean_checkout_runs_file_driven_stages(repo: Path) -> None:
 
 
 def test_init_adapter_is_explicit_and_keeps_native_commands_portable(repo: Path) -> None:
-    from hermes_gate.config import load_config
-    from hermes_gate.init_repo import initialize
+    from kwik_e_gate.config import load_config
+    from kwik_e_gate.init_repo import initialize
 
     (repo / "package.json").write_text(json.dumps({
         "scripts": {"lint": "eslint .", "test": "node --test"}
@@ -273,7 +273,7 @@ def test_init_adapter_is_explicit_and_keeps_native_commands_portable(repo: Path)
 
 
 def test_explicit_local_boundary_policy_does_not_require_a_model(repo: Path) -> None:
-    from hermes_gate.engine import boundary
+    from kwik_e_gate.engine import boundary
 
     path = repo / ".hermes/gate.toml"
     path.write_text(path.read_text().replace('[gate]', '[gate]\nreview_required=false'))
@@ -284,7 +284,7 @@ def test_explicit_local_boundary_policy_does_not_require_a_model(repo: Path) -> 
 
 
 def test_commit_boundary_rejects_staged_bytes_that_were_not_checked(repo: Path) -> None:
-    from hermes_gate.engine import boundary
+    from kwik_e_gate.engine import boundary
 
     (repo / "source.py").write_text("bad = True\n")
     git(repo, "add", "source.py")
@@ -326,7 +326,7 @@ def test_script_interpreter_upgrade_invalidates_receipt(repo: Path, tmp_path: Pa
 
 
 def test_internal_execution_error_still_has_a_receipt(repo: Path, monkeypatch) -> None:
-    monkeypatch.setattr("hermes_gate.workflow.fast", lambda *a, **kw: (_ for _ in ()).throw(
+    monkeypatch.setattr("kwik_e_gate.workflow.fast", lambda *a, **kw: (_ for _ in ()).throw(
         RuntimeError("unexpected internal state")
     ))
     result = run(repo, mode="fast")

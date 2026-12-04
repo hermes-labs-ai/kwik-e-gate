@@ -40,11 +40,9 @@ def test_invalid_version_fails_closed() -> None:
         check_version("invalid", {"0.1.2": [{}]})
 
 
-def test_first_install_name_release_allows_missing_pypi_project(monkeypatch) -> None:
+def test_first_kwik_release_allows_missing_pypi_project(monkeypatch) -> None:
     def missing(*_args, **_kwargs):
         raise HTTPError("https://pypi.org/", 404, "Not Found", {}, None)
 
     monkeypatch.setitem(fetch_releases.__globals__, "urlopen", missing)
-    assert fetch_releases("kwik-e-gate") == {}
-    with pytest.raises(HTTPError):
-        fetch_releases("hermes-gate")
+    assert fetch_releases() == {}
