@@ -106,12 +106,7 @@ def initialize(root: Path, *, force: bool = False, adapter: str = "native") -> d
         return {"status": "PARKED", "reason": f"cannot read complete repository bytes: {exc}"}
     if not _metadata_state_safe(root):
         return {"status": "PARKED", "reason": "Gate state leaves the Git directory"}
-    current_manifest = _install_manifest_path(root)
-    legacy_manifest = root / ".hermes" / "install.json"
-    hermes_manifest = git_dir(root) / "hermes-gate" / "install.json"
-    if any(path.exists() or path.is_symlink() for path in (
-        current_manifest, legacy_manifest, hermes_manifest,
-    )):
+    if is_adopted(root):
         return {
             "status": "PARKED",
             "reason": "Gate is already installed; preserve its original backup and manifest",
@@ -632,15 +627,13 @@ def _install_manifest_path(root: Path) -> Path:
 
 
 def is_adopted(root: Path) -> bool:
-    """Whether this repository has a Gate installation manifest.
-
-    A profile alone is enough to activate the rail, but its absence is
-    ambiguous: it can mean either that a repository was never enrolled or
-    that an enrolled repository lost its generated profile.  `initialize()`
-    writes this manifest and `uninstall()` removes it, so it is the durable
-    enrollment witness for that distinction.
-    """
-    return _install_manifest_path(root).is_file()
+    """Keep existing enrollments fail-closed, including pre-split manifests."""
+    markers = (
+        _install_manifest_path(root),
+        root / ".hermes" / "install.json",
+        git_dir(root) / "hermes-gate" / "install.json",
+    )
+    return any(path.exists() or path.is_symlink() for path in markers)
 
 
 def _has_test_extra(path: Path) -> bool:

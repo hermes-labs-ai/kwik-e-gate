@@ -46,10 +46,10 @@ def test_public_console_rejects_saved_diff(
 ) -> None:
     fixture = tmp_path / "old.json"
     fixture.write_text(json.dumps([{"diff": "+stale"}]))
-    monkeypatch.setattr(sys, "argv", ["hermes-gate-claude-review", "--diff-file", str(fixture)])
+    monkeypatch.setattr(sys, "argv", ["kwik-e-gate-claude-review", "--diff-file", str(fixture)])
     assert main() == 2
     output = capsys.readouterr()
-    assert "usage: hermes-gate-claude-review" in output.err
+    assert "usage: kwik-e-gate-claude-review" in output.err
     assert '"type": "complete"' not in output.out
 
 

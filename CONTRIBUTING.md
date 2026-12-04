@@ -70,19 +70,12 @@ With the core installed from this checkout, run `kwik-e-gate fast`, `kwik-e-gate
 contracts, Python lint/parse checks and whitespace; full runs both `pytest` and
 `npm test`. The Python full stage allows 360 seconds; fast retains its eight-second
 command budget.
-Maintainer review uses Gate's bundled `hermes-gate-claude-review` adapter with
+Maintainer review uses the bundled `kwik-e-gate-claude-review` adapter with
 an existing Claude Code subscription login. An unavailable reviewer holds review
 acceptance. This development check does not add a model requirement to the core.
 
-The profile uses the separate Hermes Gate reviewer. Install it from this public
-source commit in an isolated tool environment:
-
-```bash
-uv tool install --force 'git+https://github.com/hermes-labs-ai/hermes-gate.git@f20db03fa5f63fc8c5bc11773f4c4b71cb2b61a9'
-```
-
-Keep that tool's executable directory on `PATH` so `hermes-gate-claude-review`
-resolves when the Kwik-e-gate CLI runs the configured review.
+Keep the development environment's executable directory on `PATH` so both
+Kwik-e-gate commands resolve from the same installation.
 
 CI exercises the JS adapter on Node 18/20/22/24 and the core on Python 3.11/3.14; the
 generated quality rail runs both declared suites and preserves a receipt.

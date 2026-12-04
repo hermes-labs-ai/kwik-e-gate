@@ -21,7 +21,7 @@ blocking_threshold = "MEDIUM"
 
 [review]
 provider = "jsonl"
-argv = ["hermes-gate-claude-review"]
+argv = ["kwik-e-gate-claude-review"]
 timeout_seconds = 600.0
 material_severities = ["critical", "major"]
 material_categories = ["correctness", "security", "data-loss", "concurrency", "api-contract"]

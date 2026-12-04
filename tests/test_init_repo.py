@@ -12,7 +12,7 @@ import pytest
 import yaml
 
 from kwik_e_gate import init_repo
-from kwik_e_gate.engine import fast
+from kwik_e_gate.engine import boundary, fast
 from kwik_e_gate.gitstate import ContentReadError, git_dir
 from kwik_e_gate.init_repo import initialize, uninstall, verify_runner
 
@@ -254,6 +254,10 @@ def test_uninstall_preserves_manifest_without_kwik_ownership(
     assert legacy.exists()
     assert (root / ".hermes/gate.toml").exists()
     assert initialize(root, force=True)["status"] == "PARKED"
+    (root / ".hermes/gate.toml").unlink()
+    (root / "app.py").write_text("answer = 1\n")
+    git(root, "add", "app.py")
+    assert boundary(root, "commit")["status"] == "NOT_CONFIGURED"
 
 
 def test_generated_runner_and_central_fast_have_status_parity(tmp_path: Path) -> None:

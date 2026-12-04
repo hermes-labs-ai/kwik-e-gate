@@ -82,6 +82,20 @@ Each installation keeps its own receipt and rollback records.
 npm `quick-gate` remains a standalone JS CLI/API and optional diagnostics
 adapter. `pygate-ci` remains a separate optional Python adapter.
 
+### Optional Codex hooks installed from the earlier candidate
+
+The earlier unpublished Kwik build registered hooks under the `hermes-gate`
+command and instruction marker. Those identifiers also belong to Hermes Gate.
+Before removing that build, inspect the existing hook commands. If all of the
+legacy Gate hooks point to the old Kwik environment, confirm its `hermes-gate`
+and `kwik-e-gate` launchers both report `0.4.0`. Run that environment's exact
+`hermes-gate uninstall-codex` launcher before uninstalling the old build.
+Install the new hooks with `kwik-e-gate install-codex` only after the old
+registrations have been removed. If any legacy hook belongs to Hermes Gate or
+its ownership is unclear, preserve it and use the explicit Kwik CLI until the
+hook owner can resolve the configuration. The new installer and uninstaller
+touch only the Kwik hook entries and instruction marker.
+
 GitHub does not redirect hosted Action calls after a repository rename, so preserving
 the original repository URLs protects existing Action pins. The new source-pinned core
 Action lives at `.github/actions/kwik-e-gate/` in the product repository. See
