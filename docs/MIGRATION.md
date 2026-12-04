@@ -82,6 +82,23 @@ Each installation keeps its own receipt and rollback records.
 npm `quick-gate` remains a standalone JS CLI/API and optional diagnostics
 adapter. `pygate-ci` remains a separate optional Python adapter.
 
+### Replace the earlier Kwik 0.4.0 alias in the same environment
+
+Both builds report `kwik-e-gate` 0.4.0. Pip can keep the old alias when you
+request that version again. If you installed the optional legacy hooks, follow
+the cleanup below first. In the activated environment, set `hermes_gate_wheel`
+to the Hermes Gate wheel you want to keep and `kwik_gate_wheel` to the standalone
+Kwik wheel. Then run:
+
+```bash
+python -m pip uninstall -y kwik-e-gate
+python -m pip install --no-index "$hermes_gate_wheel"
+python -m pip install --no-index "$kwik_gate_wheel"
+python -m pip check
+hermes-gate --version
+kwik-e-gate --version
+```
+
 ### Optional Codex hooks installed from the earlier candidate
 
 The earlier unpublished Kwik build registered hooks under the `hermes-gate`
