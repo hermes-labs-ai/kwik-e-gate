@@ -8,7 +8,7 @@ Quick Gate is developed by [Hermes Labs](https://hermes-labs.ai).
 
 Hermes Labs is an agentic infrastructure company building the reliability layer for autonomous systems.
 
-[![CI](https://github.com/hermes-labs-ai/quick-gate-js/actions/workflows/ci.yml/badge.svg)](https://github.com/hermes-labs-ai/quick-gate-js/actions/workflows/ci.yml)
+[![CI](https://github.com/roli-lpci/quick-gate-js/actions/workflows/ci.yml/badge.svg)](https://github.com/roli-lpci/quick-gate-js/actions/workflows/ci.yml)
 [![Node.js >= 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](../LICENSE)
 
@@ -23,7 +23,8 @@ run → PASS/FAIL → receipt product. Use the core's `kwik-gate run` and
 for normalized JS findings or its standalone CLI/API without Python. The shared
 `gate-result/v1` output is check evidence; the core owns receipt reuse and Git policy.
 
-This source is an **unreleased 0.4.0 candidate**; npm latest remains **0.3.2**.
+Install [Quick Gate 0.4.0](https://www.npmjs.com/package/quick-gate/v/0.4.0)
+from npm.
 Repair in 0.4.0 defaults to deterministic even when Ollama is installed.
 `--model-assisted` (or API `deterministicOnly: false`) opts into Ollama.
 Run never invokes a model. All-skipped evaluation is now an error. Existing
@@ -45,19 +46,13 @@ When lint, typechecking, builds, and Lighthouse assertions fail independently, a
 
 ## First success
 
-Quick Gate requires Node.js 18 or newer and a project whose dependencies are already installed. From this repository, the verified setup is:
+Quick Gate requires Node.js 18 or newer and a project whose dependencies
+are already installed. In the JavaScript or TypeScript project you want to
+check, install the adapter as a development dependency and run its local
+binary. The commands below use a POSIX shell (macOS, Linux, or WSL).
 
 ```bash
-git clone https://github.com/hermes-labs-ai/quick-gate-js.git
-cd quick-gate-js
-npm install
-npx --no-install quick-gate --help
-```
-
-From the JavaScript or TypeScript project you want to check, install Quick Gate as a development dependency and use the local binary. The first recipe is for POSIX shells (macOS, Linux, or WSL):
-
-```bash
-npm install --save-dev quick-gate
+npm install --save-dev --save-exact quick-gate@0.4.0
 
 QG_CHANGED="$(mktemp)"
 QG_OUTPUT="$(mktemp -d)"
@@ -71,7 +66,7 @@ npx --no-install quick-gate run \
 For PowerShell, use the equivalent temporary paths and local binary:
 
 ```powershell
-npm install --save-dev quick-gate
+npm install --save-dev --save-exact quick-gate@0.4.0
 
 $qgChanged = Join-Path ([System.IO.Path]::GetTempPath()) ("quick-gate-changed-" + [guid]::NewGuid() + ".txt")
 $qgOutput = Join-Path ([System.IO.Path]::GetTempPath()) ("quick-gate-output-" + [guid]::NewGuid())
@@ -87,69 +82,37 @@ The changed-files input is either a newline-delimited file or a JSON array. The 
 
 ### Verify the runtime you are about to run
 
-Quick Gate has three release surfaces that move independently. Check the row you actually depend on before you install or debug against it:
-
-| Surface | Current value | Where it's declared |
+| Surface | Version | Where to check |
 | --- | --- | --- |
-| npm runtime | [`0.3.2`](https://www.npmjs.com/package/quick-gate/v/0.3.2) published | `package.json`, npm registry |
-| repository source (this checkout) | `0.4.0` unreleased candidate | `package.json` |
-| agent plugin | [`v0.3.2`](https://github.com/hermes-labs-ai/quick-gate-js/releases/tag/v0.3.2) released | plugin manifests, GitHub releases |
+| npm runtime | [`0.4.0`](https://www.npmjs.com/package/quick-gate/v/0.4.0) | npm registry |
+| Combined repository | [`v0.4.0`](https://github.com/hermes-labs-ai/kwik-e-gate/releases/tag/v0.4.0) | GitHub releases and `package.json` |
+| Legacy agent plugin | [`v0.3.2`](https://github.com/roli-lpci/quick-gate-js/releases/tag/v0.3.2) | Original Quick Gate JS repository |
 
-The `0.3.2` npm package and `v0.3.2` GitHub release are public. Before installing or debugging a newer version, check the registry with `npm view quick-gate version` and the GitHub releases page rather than assuming the source checkout, npm package, and plugin tag moved together.
-
-After installing into a project, read back the local runtime without asking npm to install anything:
+After installing into a project, read back the local runtime:
 
 ```bash
 npx --no-install quick-gate --version
-# quick-gate <installed-version>
+# quick-gate 0.4.0
 ```
 
-Verify the published `0.3.2` artifact independently of a project checkout with its exact pin:
-
-```bash
-npx --yes quick-gate@0.3.2 --version
-# quick-gate 0.3.2
-```
-
-To inspect the source checkout instead, read its package metadata directly:
-
-```bash
-node -p "require('./package.json').version"
-# 0.4.0
-```
-
-Example output with `0.3.2`, using a throwaway directory:
-
-```console
-$ npm install --save-dev quick-gate
-added 7 packages, and audited 8 packages in 5s
-found 0 vulnerabilities
-
-$ npx --no-install quick-gate --help
-Quick Gate v0.3.2
-
-Commands:
-  quick-gate run --mode quick|full --changed-files <path>
-    --output-dir <external-directory>
-  quick-gate summarize --input .quick-gate/failures.json
-  quick-gate repair --input .quick-gate/failures.json [--output-dir <external-directory>]
-    [--max-attempts 3] [--deterministic-only]
-
-Options:
-  --deterministic-only   Skip model-assisted repair (no Ollama required)
-  --help, -h             Show this help message
-```
+Run `npm view quick-gate version` to check the npm registry, or
+`node -p "require('./package.json').version"` in a source checkout to inspect
+its version.
 
 ## Agent plugin
 
-The repository root is also one agent plugin. Claude Code, Codex CLI, Gemini CLI, and `npx skills` all install the same skill, [`skills/quick-gate-js/SKILL.md`](../skills/quick-gate-js/SKILL.md). The released `0.3.2` plugin runs the exact `quick-gate@0.3.2` package; this source candidate declares `0.4.0`, which is not yet published. Both report the `gate-result/v1` verdict.
+The repository root contains the agent plugin manifests and
+[`skills/quick-gate-js/SKILL.md`](../skills/quick-gate-js/SKILL.md). The 0.4.0
+skill uses the published `quick-gate@0.4.0` adapter. Existing installs of the
+0.3.2 plugin use `quick-gate@0.3.2`; both versions emit the `gate-result/v1`
+verdict. The install commands below are for the original Quick Gate JS plugin.
 
 | Host | Install | Read back |
 | --- | --- | --- |
-| Claude Code | `claude plugin marketplace add hermes-labs-ai/quick-gate-js && claude plugin install quick-gate-js@quick-gate-js` | `claude plugin list` |
-| Codex CLI | `codex plugin marketplace add hermes-labs-ai/quick-gate-js && codex plugin add quick-gate-js@quick-gate-js` | `codex plugin list` |
-| Gemini CLI | `gemini extensions install https://github.com/hermes-labs-ai/quick-gate-js --ref main` | `gemini skills list` |
-| skills.sh | `npx skills add hermes-labs-ai/quick-gate-js` | `npx skills list` |
+| Claude Code | `claude plugin marketplace add roli-lpci/quick-gate-js && claude plugin install quick-gate-js@quick-gate-js` | `claude plugin list` |
+| Codex CLI | `codex plugin marketplace add roli-lpci/quick-gate-js && codex plugin add quick-gate-js@quick-gate-js` | `codex plugin list` |
+| Gemini CLI | `gemini extensions install https://github.com/roli-lpci/quick-gate-js --ref main` | `gemini skills list` |
+| skills.sh | `npx skills add roli-lpci/quick-gate-js` | `npx skills list` |
 
 Each host reads its own manifest:
 
@@ -230,7 +193,7 @@ npx --no-install quick-gate summarize \
   --output-dir "$QG_OUTPUT"
 ```
 
-Deterministic repair can apply scoped ESLint fixes, rerun the gate, and escalate when it cannot make bounded progress. In this 0.4.0 candidate it is the default. Model-assisted repair requires `--model-assisted` and local Ollama. Published 0.3.2 users should keep `--deterministic-only` to request this behavior.
+Deterministic repair can apply scoped ESLint fixes, rerun the gate, and escalate when it cannot make bounded progress. It is the default in 0.4.0. Model-assisted repair requires `--model-assisted` and local Ollama. Published 0.3.2 users should keep `--deterministic-only` to request this behavior.
 
 ```bash
 npx --no-install quick-gate repair \
@@ -423,7 +386,10 @@ The test suite exercises the CLI, gate execution, artifact contracts, configurat
 
 ## GitHub Actions Marketplace usage
 
-The root action is the intended Marketplace entry point and delegates to the checked-out Quick Gate implementation. The existing v0.3.2 wrapper is public. The example pins that immutable release and explicitly selects supported Node 24. The unreleased 0.4.0 candidate also defaults both Action entry points to Node 24. Start with the least-privilege workflow below:
+The root Action delegates to the checked-out Quick Gate implementation.
+The workflow below keeps the original v0.3.2 wrapper pinned and selects
+Node 24 explicitly. The v0.4.0 Action entry points in the combined repository
+default to Node 24.
 
 ```yaml
 name: Quick Gate
@@ -445,7 +411,7 @@ jobs:
       - name: Install project dependencies
         run: npm ci
       - name: Run Quick Gate
-        uses: hermes-labs-ai/quick-gate-js@40eb7e568d392f4b1e26ac9a26bffe19eb9dd95f # v0.3.2
+        uses: roli-lpci/quick-gate-js@40eb7e568d392f4b1e26ac9a26bffe19eb9dd95f # v0.3.2
         with:
           mode: quick
           node-version: "24"

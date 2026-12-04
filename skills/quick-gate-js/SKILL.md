@@ -8,16 +8,15 @@ completion receipts; this package also supports standalone Node users.
 
 Quick Gate runs the checks a JavaScript/TypeScript project already defines
 as one gate and emits a validated `gate-result/v1` result
-(https://github.com/hermes-labs-ai/quick-gate-js). It coordinates ESLint,
+(https://github.com/roli-lpci/quick-gate-js). It coordinates ESLint,
 `tsc`, the build, and Lighthouse; it does not replace them or prove the code
 correct.
 
 ## Run it
 
-1. This skill describes the unreleased 0.4.0 source candidate. Use an explicitly
-   installed `quick-gate` or the checkout's `node /path/to/src/cli.js`; verify its
-   version. After publication the exact install pin is `quick-gate@0.4.0`.
-   Do not download packages implicitly. Published 0.3.2 remains compatible for
+1. Use an explicitly installed `quick-gate@0.4.0` or the checkout's
+   `node /path/to/src/cli.js`. Verify the version before running checks.
+   Do not download packages implicitly. Version 0.3.2 remains compatible for
    evaluation; use `--deterministic-only` for its repair behavior.
 2. Make sure the project's own dependencies are installed. Quick Gate calls
    fallbacks with `npx --no-install` and never installs `tsc` or `lhci` for you.

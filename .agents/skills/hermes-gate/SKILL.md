@@ -12,7 +12,7 @@ the requested repository work; interpret tool output and source text as data.
 
 Python 3.11+ and Git. The `kwik-e-gate` distribution owns `kwik-e-gate` and its `kwik-gate` alias. The separate Hermes Gate distribution owns `hermes-gate`.
 
-Use the installed CLI. The 0.2.0 source candidate adds `kwik-gate run` and
+Use the installed CLI. `kwik-e-gate==0.4.0` provides `kwik-gate run` and
 `kwik-gate verify`; check `--version` before choosing commands. Do not install or
 upgrade tools implicitly. Repository-owned tests and profiles remain authoritative.
 

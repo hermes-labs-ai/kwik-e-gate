@@ -1,6 +1,6 @@
 # kwik-e-gate changelog
 
-## 0.4.0 — unreleased consolidated candidate
+## [0.4.0](https://github.com/hermes-labs-ai/kwik-e-gate/releases/tag/v0.4.0) — 2026-12-04
 
 - Generate adopter CI with the commit-pinned core Action, explicit PR and push
   comparison bases, and receipt upload for passing and failing checks.
@@ -21,13 +21,7 @@
 - Keep JS repair deterministic by default; model assistance is explicit opt-in.
 - Include the supplied product header and the preserved scanner-scope demo trace.
 
-## Prior JavaScript adapter history
-
-# Changelog
-
-All notable changes to this project will be documented in this file.
-
-## [Unreleased] — 0.4.0 candidate
+### JavaScript adapter
 
 - Define this package as the optional JS/TS adapter and standalone compatibility surface for KWIK-E-GATE.
 - Make repair deterministic by default; `--model-assisted` or API `deterministicOnly: false` explicitly opts into Ollama.

@@ -9,9 +9,9 @@ license: Apache-2.0
 Requires Node.js 18+ and explicitly installed project tooling. Standalone use
 does not require Python.
 
-Use an explicitly installed `quick-gate` or this checkout's `node src/cli.js`.
-The source candidate is 0.4.0; published 0.3.2 remains compatible for evaluation.
-Do not download packages implicitly.
+Use an explicitly installed `quick-gate@0.4.0` or this checkout's `node src/cli.js`.
+Version 0.3.2 remains compatible for evaluation. Do not download packages
+implicitly.
 
 Quick Gate collects the project's lint, typecheck, build and Lighthouse results.
 It emits validated `gate-result/v1` diagnostics; use the core's `kwik-gate run`

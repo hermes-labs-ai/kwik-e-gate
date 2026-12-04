@@ -91,7 +91,7 @@ Open a discussion or issue on GitHub. We are happy to help.
 By contributing, you agree that your contributions will be licensed under the
 Apache License 2.0.
 
-The core and JS adapter both use the unreleased 0.4.0 candidate version. Keep the
-Python wheel free of JS runtime dependencies and the npm tarball free of Python
-source. Preserve the root JS Action; the core Action lives at
+The core and JS adapter both use release version 0.4.0. Keep the Python wheel
+free of JS runtime dependencies and the npm tarball free of Python source.
+Preserve the root JS Action. The core Action lives at
 `.github/actions/kwik-e-gate/`. Public repository naming is a compatibility cutover.

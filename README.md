@@ -15,7 +15,7 @@
 Use Kwik-E-Gate to choose fast or full checks from the changed files and run
 the commands **your repository declares**. It produces a PASS/FAIL receipt you
 can verify later. Local checks require Git and Python. Use
-[Hermes Gate](https://github.com/hermes-labs-ai/hermes-gate) for a repository
+[Hermes Gate](https://github.com/roli-lpci/hermes-gate) for a repository
 that uses its explicit completion and Git boundary checks. The two Python
 packages can share an environment. Choose one tool to manage a repository's
 `.hermes/gate.toml`. [Migration and release](docs/MIGRATION.md)
@@ -24,17 +24,16 @@ packages can share an environment. Choose one tool to manage a repository's
 
 ### Install
 
-Requires Python 3.11+ and Git. The standalone 0.4.0 candidate is staged locally.
-From the reviewed candidate checkout, install it into a virtual environment.
+Requires Python 3.11+ and Git. Install the
+[standalone Python package](https://pypi.org/project/kwik-e-gate/0.4.0/)
+in a virtual environment.
 
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install .
+python -m pip install kwik-e-gate==0.4.0
+kwik-e-gate --version
 ```
-
-The PyPI install command will be `python -m pip install kwik-e-gate` once the
-standalone package is published.
 
 ### Run a local check
 
@@ -52,9 +51,9 @@ kwik-e-gate run --mode fast
 kwik-e-gate verify
 ```
 
-In the local replay, `python-parse` and `diff-check` passed. The `run` and
-`verify` JSON each reported `"status": "PASS"`. Editing `app.py` made the
-receipt stale. Run the checks again to verify the new bytes.
+The example runs `python-parse` and `diff-check`. The `run` and `verify`
+JSON each report `"status": "PASS"`. If you edit `app.py`, the receipt becomes
+stale. Run the checks again to verify the new bytes.
 
 In your own repository, review `.hermes/gate.toml`, install the tools your
 checks use, and use `kwik-e-gate plan` to preview the selected checks. To keep
@@ -88,16 +87,15 @@ While building Kwik-E-Gate, we caught a scanner-scope bug in its own fast gate. 
 ### Basic pull request example
 
 Use this in a `pull_request` job after preparing the tools named in
-`.hermes/gate.toml`. The example uses the existing public Action pin. The
-Action executes the source at its pin. Use a candidate pin in release staging
-only after its exact reviewed commit is publicly reachable.
+`.hermes/gate.toml`. The Action executes the source at the exact commit
+behind [v0.4.0](https://github.com/hermes-labs-ai/kwik-e-gate/releases/tag/v0.4.0).
 
 ```yaml
 - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
   with:
     fetch-depth: 0
     persist-credentials: false
-- uses: hermes-labs-ai/kwik-e-gate/.github/actions/kwik-e-gate@266898a2b72a2bf92aa4608a6123999eb00b7f6b
+- uses: hermes-labs-ai/kwik-e-gate/.github/actions/kwik-e-gate@bf301fca6bca633617d896131005b060e7c6b0c8 # v0.4.0
   id: gate
   with:
     mode: full
@@ -119,9 +117,10 @@ receipt after passing or failing checks when the runner exported one.
 | `base` | Empty | Supply the comparison commit for a pull request or a detached merge checkout. |
 | `python-version` | `3.11` | Choose a different Python version, 3.11 or newer. |
 
-`kwik-e-gate init` generates a workflow with a public source pin. It uses the
-PR base or previous push revision and falls back to the first parent on manual
-runs or new branches. [CI examples](docs/CI-ADMISSION.md)
+`kwik-e-gate init` generates a workflow with its bundled stable Action pin. Use the example above to select
+the v0.4.0 commit explicitly. The generated workflow uses the PR base or
+previous push revision and falls back to the first parent on manual runs or
+new branches. [CI examples](docs/CI-ADMISSION.md)
 
 ## What a receipt means
 

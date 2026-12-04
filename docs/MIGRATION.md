@@ -2,9 +2,13 @@
 
 ## Current status
 
-This is an unreleased 0.4.0 candidate for the Python core and JS adapter.
-Kwik-e-gate has its own package, import and commands. Hermes Gate 0.1.7 and
-npm `quick-gate` 0.3.2 are the current published packages.
+[Release v0.4.0](https://github.com/hermes-labs-ai/kwik-e-gate/releases/tag/v0.4.0)
+includes the standalone Python core
+[`kwik-e-gate==0.4.0`](https://pypi.org/project/kwik-e-gate/0.4.0/)
+and the optional JavaScript adapter
+[`quick-gate@0.4.0`](https://www.npmjs.com/package/quick-gate/v/0.4.0).
+The Python package owns its own import and commands and can share an
+environment with the separate Hermes Gate distribution.
 
 ## Existing users
 
@@ -69,10 +73,9 @@ Use **Kwik-e-gate** as the product title and `kwik-e-gate` as the repository slu
 PyPI install name, and primary CLI. The new
 [`hermes-labs-ai/kwik-e-gate`](https://github.com/hermes-labs-ai/kwik-e-gate)
 repository is the active source. The original
-[`quick-gate-js`](https://github.com/hermes-labs-ai/quick-gate-js) and
-[`hermes-gate`](https://github.com/hermes-labs-ai/hermes-gate) URLs remain in place
-for their historical Actions, plugins, tags, releases, and users. No repository was
-renamed and no stars were transferred.
+[`quick-gate-js`](https://github.com/roli-lpci/quick-gate-js) and
+[`hermes-gate`](https://github.com/roli-lpci/hermes-gate) repositories retain their historical
+Actions, plugins, tags, and releases.
 
 Install both Python products in one environment when needed. Kwik-e-gate
 owns its package and entry points, including `kwik-e-gate-claude-review`.
@@ -87,13 +90,13 @@ adapter. `pygate-ci` remains a separate optional Python adapter.
 Both builds report `kwik-e-gate` 0.4.0. Pip can keep the old alias when you
 request that version again. If you installed the optional legacy hooks, follow
 the cleanup below first. In the activated environment, set `hermes_gate_wheel`
-to the Hermes Gate wheel you want to keep and `kwik_gate_wheel` to the standalone
-Kwik wheel. Then run:
+to the Hermes Gate wheel you want to keep. Reinstall the standalone Kwik
+package from PyPI.
 
 ```bash
 python -m pip uninstall -y kwik-e-gate
 python -m pip install --no-index "$hermes_gate_wheel"
-python -m pip install --no-index "$kwik_gate_wheel"
+python -m pip install kwik-e-gate==0.4.0
 python -m pip check
 hermes-gate --version
 kwik-e-gate --version
@@ -118,7 +121,7 @@ the original repository URLs protects existing Action pins. The new source-pinne
 Action lives at `.github/actions/kwik-e-gate/` in the product repository. See
 [GitHub rename documentation](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository).
 
-## Local candidate verification
+## Verify a source build
 
 ```bash
 python -m pip install -e '.[test]'
@@ -130,29 +133,29 @@ python scripts/verify_release.py --tag v0.4.0 --dist dist
 
 Run the real JS roundtrip with `KWIK_QUICK_GATE_CLI=/path/to/quick-gate-js/src/cli.js`
 and installed JS checkout dependencies. Set `KWIK_PYGATE_CLI` to installed
-`pygate` for the real Python-adapter roundtrip (including Unicode/newline paths). For the JS candidate: `npm ci`, `npm run lint`,
-`npm test`, `npm pack --dry-run`. Test the built wheel and tarball in fresh environments.
+`pygate` for the real Python-adapter roundtrip (including Unicode/newline
+paths). For the JS adapter, run `npm ci`, `npm run lint`, `npm test`, and
+`npm pack --dry-run`. Test the built wheel and tarball in fresh environments.
 Adopted repositories also require their own Gate fast/review/full receipts at boundaries.
 
-## Publication sequence
+## Publication sequence for maintainers
 
 1. Review and merge the combined candidate using repository checks and exact receipts.
    Before creating a tag, verify the npm publisher and the `kwik-e-gate` PyPI trusted-publisher
    binding against the new repository, `publish-core.yml`, and the protected `pypi`
-   environment. The new `kwik-e-gate` project needs a pending publisher; its current
-   404 response does not reserve the name. Tag creation is a publishing boundary.
+   environment. Tag creation is a publishing boundary.
 2. Set the actual release date in citation metadata in the reviewed source, then create
-   the new immutable `v0.4.0` tag at that accepted commit. **Pushing this tag immediately
+   the immutable version tag at that accepted commit. **Pushing this tag immediately
    triggers `publish.yml` for npm**; a draft GitHub release does not prevent that trigger.
    Do not push it while intending only to prepare a PyPI release.
-3. Observe npm's build/publish workflow and read back `quick-gate` **0.4.0** in the registry.
+3. Observe npm's build/publish workflow and read back the exact `quick-gate` version in the registry.
    Verify package/lock/plugin parity, runtime exports/bin paths, and a fresh install's
    passing/failing gate and deterministic-default repair. Preserve the historical tags.
-4. Publish the GitHub `v0.4.0` release only after source and artifact acceptance.
+4. Publish the GitHub release after source and artifact acceptance.
    The `release: published` event triggers `publish-core.yml` for the single
    `kwik-e-gate` PyPI distribution. It rechecks the downloaded artifacts and
    current PyPI version after environment approval.
-5. Read back `kwik-e-gate` 0.4.0 on PyPI and the GitHub release. In a fresh
+5. Read back the exact `kwik-e-gate` version on PyPI and the GitHub release. In a fresh
    environment install both Python distributions, run both commands, and verify
    that removing either package leaves the other usable. Run a passing and a
    failing hosted source Action and download the corresponding receipts before
