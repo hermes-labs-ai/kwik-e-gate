@@ -5,7 +5,13 @@ The fenced blocks under the README's quickstart headings run as written: a fresh
 HOME, no inherited PATH entries beyond Python, Git and (optionally) Go, and the
 package installed from PyPI by the README's own pip command. The only substitution
 is the documented placeholder `/path/to/your/repository`, which points at a small
-Go fixture with an `origin/main` and a feature branch.
+Go fixture with an `origin/main` and a feature branch. The README's pilot command
+then runs in steady state: the integration is committed and the next change touches
+source only, so routing cannot be forced to `full` by uncommitted gate files.
+
+Replayed: "Install", "Run a local check", "Check your own repository", and the pilot
+command in "Decide whether to pilot". Not replayed: "Review before opening a pull
+request", which needs a signed-in reviewer CLI.
 
 Usage: python3 scripts/replay_quickstart.py [--readme README.md] [--out DIR] [--require-go]
 Exit 0 when every documented step reports the documented result.
@@ -27,6 +33,7 @@ from pathlib import Path
 PLACEHOLDER = "/path/to/your/repository"
 HEADINGS_DEMO = ("Install", "Run a local check")
 HEADING_OWN = "Check your own repository"
+HEADING_PILOT = "Decide whether to pilot"
 
 
 def section(readme: str, heading: str) -> str:
@@ -146,6 +153,10 @@ def main() -> int:
     install_pin = re.search(r"pip install (kwik-e-gate==\S+)", demo_script)
     if not install_pin:
         raise SystemExit("the Install block no longer pins kwik-e-gate")
+    pilot = re.search(r"`(kwik-e-gate run[^`]*)`", section(readme, HEADING_PILOT).replace("\n", " "))
+    if not pilot:
+        raise SystemExit("the pilot section no longer names a kwik-e-gate run command")
+    pilot_command = pilot.group(1)
 
     root = Path(tempfile.mkdtemp(prefix="kwik-quickstart-"))
     out = Path(args.out).resolve() if args.out else root / "out"
@@ -186,7 +197,8 @@ def main() -> int:
         activate = f". {shlex.quote(str(work / '.venv' / 'bin' / 'activate'))}\nset -eu\n"
         first = own_bash[0].replace(PLACEHOLDER, shlex.quote(str(repo)))
         append = f"cat >> .hermes/gate.toml <<'TOML'\n\n{own_toml[0]}TOML\n"
-        # The README says the generated workflow is optional for a local pilot.
+        # The README makes the generated workflow optional when CI already runs the
+        # checks; the fixture's CI runs `go test ./...`, so take that branch.
         prune = "rm .github/workflows/hermes-quality.yml\n"
         own_run = run_bash(
             activate + first + "\n" + prune + append + own_bash[1], work, env, out / "2-own.log"
@@ -195,13 +207,8 @@ def main() -> int:
         results = [(doc.get("command"), doc.get("status")) for doc in docs]
         run_doc = next((doc for doc in docs if doc.get("command") == "run"), {})
         checks = [(c.get("name"), c.get("status")) for c in run_doc.get("receipt", {}).get("checks", [])]
-        init_doc = next((doc for doc in docs if doc.get("command") == "init"), {})
         summary["steps"]["own-repository"] = {
-            "exit": own_run.returncode,
-            "results": results,
-            "run_checks": checks,
-            "init_declared": init_doc.get("declared_checks"),
-            "init_warnings": init_doc.get("warnings"),
+            "exit": own_run.returncode, "results": results, "run_checks": checks,
         }
         expect(own_run.returncode == 0, f"own-repository steps exited {own_run.returncode}")
         # `plan` prints a PLANNED result without a "command" field.
@@ -210,11 +217,41 @@ def main() -> int:
                f"own-repository results {results}")
         expect(("go-test", "PASS") in checks, f"go-test did not pass: {checks}")
 
-        # Negative control: a broken test must FAIL and name the declared check.
-        (repo / "add.go").write_text("package fixture\n\nfunc Add(a, b int) int { return a - b }\n")
-        broken = run_bash(
-            activate + f"cd {shlex.quote(str(repo))}\n" + own_bash[1], work, env, out / "3-broken.log"
+        # Steady state: the adoption is merged to main, then a new branch makes an
+        # ordinary source-only change.
+        git(repo, env, "add", "-A")
+        git(repo, env, "commit", "-qm", "Adopt Kwik-E-Gate")
+        git(repo, env, "push", "-q", "origin", "HEAD:main")
+        git(repo, env, "fetch", "-q", "origin")
+        git(repo, env, "switch", "-q", "-c", "next-change")
+        (repo / "sub.go").write_text(
+            "package fixture\n\n// Sub returns a minus b.\nfunc Sub(a, b int) int { return a - b }\n"
         )
+        git(repo, env, "commit", "-qam", "Document Sub")
+        cd_repo = f"cd {shlex.quote(str(repo))}\n"
+        # The README says auto routing sends ordinary source edits to [[fast]]; that is
+        # why the pilot command asks for --mode full.
+        auto = run_bash(activate + cd_repo + "kwik-e-gate plan --base origin/main\n",
+                        work, env, out / "3-auto-plan.log")
+        auto_docs = json_documents(auto.stdout)
+        auto_mode = (auto_docs[-1].get("routing") or {}).get("mode") if auto_docs else None
+        summary["steps"]["auto-route-source-only"] = auto_mode
+        expect(auto_mode == "fast", f"auto routing for a source-only change was {auto_mode}")
+        steady = run_bash(activate + cd_repo + pilot_command + "\n", work, env, out / "3-pilot.log")
+        docs = json_documents(steady.stdout)
+        run_doc = next((doc for doc in docs if doc.get("command") == "run"), {})
+        checks = [(c.get("name"), c.get("status")) for c in run_doc.get("receipt", {}).get("checks", [])]
+        summary["steps"]["pilot-steady-state"] = {
+            "command": pilot_command, "exit": steady.returncode,
+            "run_status": run_doc.get("status"), "run_checks": checks,
+        }
+        expect(steady.returncode == 0 and ("go-test", "PASS") in checks,
+               f"pilot command did not run go-test on a source-only change: {checks}")
+
+        # Negative control: a source-only defect must FAIL the pilot command, naming go-test.
+        (repo / "add.go").write_text("package fixture\n\nfunc Add(a, b int) int { return a - b }\n")
+        git(repo, env, "commit", "-qam", "Break Add")
+        broken = run_bash(activate + cd_repo + pilot_command + "\n", work, env, out / "4-broken.log")
         docs = json_documents(broken.stdout)
         run_doc = next((doc for doc in docs if doc.get("command") == "run"), {})
         failed = [c.get("name") for c in run_doc.get("receipt", {}).get("checks", []) if c.get("status") == "FAIL"]

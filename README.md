@@ -76,11 +76,12 @@ kwik-e-gate plan --base origin/main
 ```
 
 `init` writes `.hermes/gate.toml`, a copied runner in `.hermes/`, and an
-optional workflow. It declares only the checks it recognizes: Python syntax
-and pytest (plus Ruff when it is installed), and `package.json` scripts named
-`lint`, `typecheck`, `test`, or `build`. Open `.hermes/gate.toml` before you
-trust a PASS. If it declares only `python-parse` and `diff-check`, a PASS
-covers Python syntax and whitespace errors, not your tests or linters.
+optional workflow. It declares only the checks it recognizes: a whitespace
+`diff-check`, Python syntax and pytest when the repository has `pyproject.toml`
+or `requirements.txt` (plus Ruff when it is installed), and `package.json`
+scripts named `lint`, `typecheck`, `test`, or `build`. Open `.hermes/gate.toml`
+before you trust a PASS. If it declares only `diff-check`, a PASS covers
+whitespace errors and nothing else.
 
 Add each command your CI runs as its own table. For a Go project:
 
@@ -93,17 +94,19 @@ globs = ["**/*"]
 ```
 
 Use `[[fast]]` for quick checks on changed files and `[[full]]` for whole-project
-checks. Write a command that needs a shell as `["sh", "-c", "..."]`. Then run
-the checks on your branch:
+checks. Write a command that needs a shell as `["sh", "-c", "..."]`. Without
+`--mode`, `run` picks a route from the changed paths: ordinary source edits get
+the matching `[[fast]]` checks, while changes to tests, dependencies, CI, or the
+gate profile get `[[full]]`. Before a pull request, run every declared check:
 
 ```bash
-kwik-e-gate run --base origin/main
+kwik-e-gate run --mode full --base origin/main
 kwik-e-gate verify
 ```
 
 The `run` JSON lists each check with its result and stores a receipt. `verify`
-fails when a checked file has changed since that run. In an existing
-repository:
+passes only if that run passed and no checked file has changed since. In an
+existing repository:
 
 - The runner in `.hermes/` is generated code. Exclude `.hermes/` if a linter
   scans the whole tree.
@@ -134,8 +137,8 @@ linters continue to run through the check commands you declare.
 
 Try a pilot if agents or people open pull requests before running your checks,
 and you want one local PASS or FAIL that names each check and goes stale when
-the code changes. For a week, run `kwik-e-gate run --base origin/main` before
-each agent-written pull request and compare its result with CI. Keep your CI.
+the code changes. For a week, run `kwik-e-gate run --mode full --base origin/main`
+before each agent-written pull request and compare its result with CI. Keep your CI.
 Kwik-E-Gate runs the commands you declare on one machine, so it does not cover
 CI's other operating systems, language versions, or services. If CI is the only
 place your checks need to run, you don't need it.
