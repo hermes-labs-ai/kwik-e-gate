@@ -64,10 +64,53 @@ The example runs `python-parse` and `diff-check`. The `run` and `verify`
 JSON each report `"status": "PASS"`. If you edit `app.py`, the receipt becomes
 stale. Run the checks again to verify the new bytes.
 
-In your own repository, review `.hermes/gate.toml`, install the tools your
-checks use, and use `kwik-e-gate plan` to preview the selected checks. To keep
-a receipt outside the checkout, use `run --output <path>` and
-`verify --receipt <path>`.
+### Check your own repository
+
+Use a branch of a repository whose checks already run in CI. Install the tools
+those checks use, then run:
+
+```bash
+cd /path/to/your/repository
+kwik-e-gate init
+kwik-e-gate plan --base origin/main
+```
+
+`init` writes `.hermes/gate.toml`, a copied runner in `.hermes/`, and an
+optional workflow. It declares only the checks it recognizes: Python syntax
+and pytest (plus Ruff when it is installed), and `package.json` scripts named
+`lint`, `typecheck`, `test`, or `build`. Open `.hermes/gate.toml` before you
+trust a PASS. If it declares only `python-parse` and `diff-check`, a PASS
+covers Python syntax and whitespace errors, not your tests or linters.
+
+Add each command your CI runs as its own table. For a Go project:
+
+```toml
+[[full]]
+name = "go-test"
+argv = ["go", "test", "./..."]
+timeout_seconds = 300.0
+globs = ["**/*"]
+```
+
+Use `[[fast]]` for quick checks on changed files and `[[full]]` for whole-project
+checks. Write a command that needs a shell as `["sh", "-c", "..."]`. Then run
+the checks on your branch:
+
+```bash
+kwik-e-gate run --base origin/main
+kwik-e-gate verify
+```
+
+The `run` JSON lists each check with its result and stores a receipt. `verify`
+fails when a checked file has changed since that run. In an existing
+repository:
+
+- The runner in `.hermes/` is generated code. Exclude `.hermes/` if a linter
+  scans the whole tree.
+- `.github/workflows/hermes-quality.yml` runs the same profile in CI. A local
+  pilot does not need it. Delete it if your CI already runs these checks.
+- To keep a receipt outside the checkout, use `run --output <path>` and
+  `verify --receipt <path>`.
 
 ### Review before opening a pull request
 
@@ -86,6 +129,16 @@ and set `provider = "jsonl"` and `argv = ["kwik-e-gate-claude-review"]` in
 your profile's `[review]` table. It reviews a bounded patch. Tests and
 linters continue to run through the check commands you declare.
 [Review configuration](docs/CONFIGURATION.md#explicit-extensions)
+
+### Decide whether to pilot
+
+Try a pilot if agents or people open pull requests before running your checks,
+and you want one local PASS or FAIL that names each check and goes stale when
+the code changes. For a week, run `kwik-e-gate run --base origin/main` before
+each agent-written pull request and compare its result with CI. Keep your CI.
+Kwik-E-Gate runs the commands you declare on one machine, so it does not cover
+CI's other operating systems, language versions, or services. If CI is the only
+place your checks need to run, you don't need it.
 
 ## How it works
 
