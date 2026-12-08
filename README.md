@@ -12,13 +12,22 @@
   <a href="#quickstart">Quickstart</a> · <a href="#how-it-works">How it works</a> · <a href="#real-example">Real example</a> · <a href="#github-action">GitHub Action</a>
 </p>
 
-Use Kwik-E-Gate to choose fast or full checks from the changed files and run
-the commands **your repository declares**. It produces a PASS/FAIL receipt you
-can verify later. Local checks require Git and Python. Use
-[Hermes Gate](https://github.com/roli-lpci/hermes-gate) for a repository
-that uses its explicit completion and Git boundary checks. The two Python
-packages can share an environment. Choose one tool to manage a repository's
-`.hermes/gate.toml`. [Migration and release](docs/MIGRATION.md)
+Start with **Kwik-E-Gate** to check agent-written changes before you open a
+pull request. It runs the checks your repository defines, tells you what
+passed on the current changes, and can run a separate code review using the
+reviewer you configure.
+
+## Which Gate should I use?
+
+| Tool | When to use it |
+| --- | --- |
+| **Kwik-E-Gate** · `kwik-e-gate` on PyPI | Start here for a new repository. It chooses fast or full checks from the changed files, verifies whether a previous result still applies, and supports a separate review of the diff. |
+| **[Hermes Gate](https://github.com/roli-lpci/hermes-gate)** · `hermes-gate` on PyPI | Use it for an explicit fast, review, and full workflow with evidence requirements for commits, pushes, and pull requests. If your repo already uses Hermes Gate, keep that setup and its existing Action pins. |
+| **[Quick Gate JS](https://github.com/roli-lpci/quick-gate-js)** · `quick-gate` on npm | Run ESLint, TypeScript checks, your build, and Lighthouse where applicable. Use it on its own or as the JS/TS adapter for Kwik-E-Gate. |
+| **[PyGate](https://github.com/roli-lpci/quick-gate-python)** · `pygate-ci` on PyPI, `pygate` command | Run Ruff and Pyright, with pytest in full mode. Use it on its own or as the Python adapter for Kwik-E-Gate. |
+
+Choose one tool to manage a repository's `.hermes/gate.toml`. The two core
+packages can share a Python environment. [Migration and release](docs/MIGRATION.md)
 
 ## Quickstart
 
@@ -59,6 +68,24 @@ In your own repository, review `.hermes/gate.toml`, install the tools your
 checks use, and use `kwik-e-gate plan` to preview the selected checks. To keep
 a receipt outside the checkout, use `run --output <path>` and
 `verify --receipt <path>`.
+
+### Review before opening a pull request
+
+On a repository configured for review, run these from the checkout you want
+to review.
+
+```bash
+kwik-e-gate fast
+kwik-e-gate review
+```
+
+The first command runs the configured fast checks. The second invokes the
+configured reviewer and reports material findings for the current diff. To
+try the bundled Claude reviewer, use an existing signed-in Claude Code CLI
+and set `provider = "jsonl"` and `argv = ["kwik-e-gate-claude-review"]` in
+your profile's `[review]` table. It reviews a bounded patch. Tests and
+linters continue to run through the check commands you declare.
+[Review configuration](docs/CONFIGURATION.md#explicit-extensions)
 
 ## How it works
 
