@@ -955,3 +955,23 @@ def test_ci_command_scan_skips_script_steps_and_heredoc_bodies() -> None:
         "go vet ./...",
         'tr a b <<< "x"',
     ]
+
+
+def test_ci_command_scan_keeps_commands_after_a_text_that_only_looks_like_a_heredoc() -> None:
+    workflow = """jobs:
+  check:
+    steps:
+      - run: |
+          echo "notes<<EOF" >> "$GITHUB_OUTPUT"
+          pytest -q
+          echo $((1<<4)) # no <<EOF here either
+          make lint
+          python - <<PY
+          ruff check .
+"""
+    assert init_repo._workflow_run_lines(workflow) == [
+        "pytest -q",
+        "make lint",
+        "python - <<PY",
+        "ruff check .",
+    ]

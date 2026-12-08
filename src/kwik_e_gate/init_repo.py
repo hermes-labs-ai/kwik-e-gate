@@ -47,7 +47,7 @@ _SHELL_KEY = re.compile(r"^(?P<indent>\s*(?:-\s+)?)shell:\s*(?P<value>\S.*)$")
 # Steps with another `shell:` (python, node, a custom `perl {0}`) hold source code, not
 # commands.
 _COMMAND_SHELLS = frozenset({"bash", "sh", "pwsh", "powershell", "cmd"})
-_HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)(?P<word>[A-Za-z_][A-Za-z0-9_]*)\1")
+_HEREDOC_WORD = re.compile(r"-?\s*(['\"]?)(?P<word>[A-Za-z_][A-Za-z0-9_]*)\1")
 DEFAULT_PNPM_VERSION = "12.11.2"
 INTEGRATION_FILES = frozenset({
     ".hermes/gate.toml",
@@ -734,22 +734,13 @@ def _workflow_run_lines(text: str) -> list[str]:
             if value.startswith(">"):
                 block = [" ".join(part for part in block if part)]
             pending = ""
-            heredoc_end = ""
-            for line in block:
-                if heredoc_end:
-                    # A heredoc body is data for the command above, not a command.
-                    if line == heredoc_end:
-                        heredoc_end = ""
-                    continue
+            for line in _drop_heredoc_bodies(block):
                 line = pending + line
                 if line.endswith("\\"):
                     pending = line[:-1].rstrip() + " "
                     continue
                 pending = ""
                 found.append(line)
-                heredoc = _HEREDOC.search(line)
-                if heredoc:
-                    heredoc_end = heredoc["word"]
             if pending:
                 found.append(pending.rstrip())
         elif value:
@@ -771,6 +762,60 @@ def _workflow_run_lines(text: str) -> list[str]:
             command = command[: _CI_COMMAND_WIDTH - 1] + "…"
         cleaned.append(command)
     return cleaned
+
+
+def _drop_heredoc_bodies(block: list[str]) -> list[str]:
+    """Drop heredoc bodies, which are data for the line above rather than commands.
+
+    A body is dropped only when its terminator line is present, so a misread `<<`
+    leaves extra lines in the list instead of hiding a command.
+    """
+    kept: list[str] = []
+    index = 0
+    while index < len(block):
+        line = block[index]
+        kept.append(line)
+        index += 1
+        terminator = _heredoc_terminator(line)
+        if terminator and terminator in block[index:]:
+            index = block.index(terminator, index) + 1
+    return kept
+
+
+def _heredoc_terminator(line: str) -> str:
+    """Return the word ending a heredoc that `line` opens, or "" if it opens none."""
+    quote = ""
+    arithmetic = 0
+    index = 0
+    while index < len(line):
+        char = line[index]
+        if quote:
+            if char == "\\" and quote == '"':
+                index += 2
+                continue
+            if char == quote:
+                quote = ""
+        elif char in {"'", '"'}:
+            quote = char
+        elif char == "#" and (index == 0 or line[index - 1].isspace()):
+            return ""
+        elif line.startswith("((", index):
+            arithmetic += 1
+            index += 2
+            continue
+        elif arithmetic and line.startswith("))", index):
+            arithmetic -= 1
+            index += 2
+            continue
+        elif line.startswith("<<<", index):
+            index += 3
+            continue
+        elif not arithmetic and line.startswith("<<", index):
+            match = _HEREDOC_WORD.match(line, index + 2)
+            if match:
+                return match["word"]
+        index += 1
+    return ""
 
 
 def _step_shell(lines: list[str], index: int, key_column: int) -> str:
