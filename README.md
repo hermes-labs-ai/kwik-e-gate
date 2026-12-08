@@ -83,7 +83,9 @@ scripts named `lint`, `typecheck`, `test`, or `build`. Open `.hermes/gate.toml`
 before you trust a PASS. If it declares only `diff-check`, a PASS covers
 whitespace errors and nothing else.
 
-Add each command your CI runs as its own table. For a Go project:
+Add each command your CI runs as its own table, and change a generated
+command that CI runs differently, for example `ruff check src tests` instead
+of `ruff check .`. For a Go project:
 
 ```toml
 [[full]]
@@ -140,8 +142,10 @@ and you want one local PASS or FAIL that names each check and goes stale when
 the code changes. For a week, run `kwik-e-gate run --mode full --base origin/main`
 before each agent-written pull request and compare its result with CI. Keep your CI.
 Kwik-E-Gate runs the commands you declare on one machine, so it does not cover
-CI's other operating systems, language versions, or services. If CI is the only
-place your checks need to run, you don't need it.
+CI's other operating systems, language versions, or services. Apart from an
+optional LintLang scan of `AGENTS.md`, `CLAUDE.md`, and prompt files in fast
+mode, it does not judge agent instructions such as `SKILL.md` files. If CI is
+the only place your checks need to run, you don't need it.
 
 ## How it works
 
