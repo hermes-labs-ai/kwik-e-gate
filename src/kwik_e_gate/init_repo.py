@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import tomllib
 from pathlib import Path
@@ -21,8 +22,27 @@ ACTION_VERSIONS = {
     "setup-pnpm": "0977fd99725f1db4007ccb2928dbb4e90d06cc86",
     "upload-artifact": "043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
 }
-# The generated workflow must work before the PyPI packages are published.
-CORE_ACTION_REF = "216f371170ae8e0daeb94ffdcdcd575d7c929a00"
+# The released source behind the v0.4.0 tag, so generated CI runs the same core as
+# PyPI kwik-e-gate 0.4.0. Bump it to the previous release commit when releasing.
+CORE_ACTION_REF = "bf301fca6bca633617d896131005b060e7c6b0c8"
+# Checks init writes for every repository. A profile with nothing else checks syntax and
+# whitespace only, which `initialize` reports instead of implying project coverage.
+BUILTIN_CHECKS = frozenset({"python-parse", "diff-check"})
+_WORKFLOW_READ_LIMIT = 256 * 1024
+_CI_COMMAND_LIMIT = 40
+_CI_COMMAND_WIDTH = 200
+_RUN_KEY = re.compile(r"^(?P<indent>\s*(?:-\s+)?)run:\s*(?P<value>.*)$")
+_SHELL_KEYWORDS = frozenset({"fi", "done", "then", "else", "do", "esac", "{", "}"})
+# Shell bookkeeping that is never a check by itself; listing it would bury the checks.
+_BOOKKEEPING_WORDS = frozenset({
+    ".", "brew", "cat", "cd", "chmod", "cp", "curl", "echo", "exit", "export", "gh",
+    "ls", "mkdir", "mv", "printf", "rm", "set", "sleep", "source", "touch", "trap", "wget",
+})
+_BOOKKEEPING_GIT = frozenset({
+    "add", "checkout", "commit", "config", "fetch", "pull", "push", "remote", "switch", "tag",
+})
+_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=\S*$")
+_COMMAND_SEPARATOR = re.compile(r"&&|\|\||;")
 DEFAULT_PNPM_VERSION = "12.11.2"
 INTEGRATION_FILES = frozenset({
     ".hermes/gate.toml",
@@ -152,8 +172,26 @@ def initialize(root: Path, *, force: bool = False, adapter: str = "native") -> d
     hermes.mkdir(parents=True, exist_ok=True)
     workflow.parent.mkdir(parents=True, exist_ok=True)
     source = Path(repo_runner.__file__).read_bytes()
+    profile_text = _detected_profile(root, adapter=adapter)
+    declared = tomllib.loads(profile_text)
+    declared_checks = {
+        table: [str(stage.get("name", "")) for stage in declared.get(table, [])]
+        for table in ("fast", "full")
+    }
+    ci_commands = _ci_run_commands(root)
+    warnings: list[str] = []
+    if adapter == "native" and not (
+        set(declared_checks["fast"]) | set(declared_checks["full"])
+    ) - BUILTIN_CHECKS:
+        warnings.append(
+            "no project checks detected: the profile declares only built-in syntax and "
+            "whitespace checks, so PASS does not cover tests, linters, or builds; add the "
+            "commands your CI runs to .hermes/gate.toml"
+        )
+    if ci_commands:
+        profile_text += _ci_commands_comment(ci_commands)
     intended = {
-        profile: _detected_profile(root, adapter=adapter).encode("utf-8"),
+        profile: profile_text.encode("utf-8"),
         runner: source,
         workflow: _workflow(root).encode("utf-8"),
     }
@@ -220,6 +258,9 @@ def initialize(root: Path, *, force: bool = False, adapter: str = "native") -> d
         "workflow": str(workflow),
         "adapter_status": "NATIVE_DEFAULT" if adapter == "native" else "EXPLICIT_ADAPTER",
         "reason": "profile written; review declared commands before running; tools are not installed",
+        "declared_checks": declared_checks,
+        "ci_commands": ci_commands,
+        "warnings": warnings,
     }
 
 
@@ -620,6 +661,137 @@ def _package_scripts(path: Path) -> dict[str, str]:
         return {}
     scripts = raw.get("scripts", {}) if isinstance(raw, dict) else {}
     return scripts if isinstance(scripts, dict) else {}
+
+
+def _ci_run_commands(root: Path) -> list[dict[str, str]]:
+    """List `run:` commands from the repository's existing GitHub workflows.
+
+    init cannot infer every project's checks, but the commands CI already runs are the
+    ones a maintainer wants to compare against. The scan is line-based because the core
+    has no YAML dependency. Results are only reported and written as profile comments,
+    never executed.
+    """
+    directory = root / ".github" / "workflows"
+    if directory.is_symlink() or not directory.is_dir():
+        return []
+    workflows: list[tuple[bool, str, str]] = []
+    for path in sorted(directory.iterdir()):
+        if path.suffix not in {".yml", ".yaml"} or path.name == "hermes-quality.yml":
+            continue
+        if path.is_symlink() or not path.is_file() or not _contained_file(root, path):
+            continue
+        try:
+            with path.open("rb") as handle:
+                text = handle.read(_WORKFLOW_READ_LIMIT).decode("utf-8", "replace")
+        except OSError:
+            continue
+        relative = path.relative_to(root).as_posix()
+        if not relative.isprintable():
+            # A file name is repository-controlled text that lands in TOML comments and
+            # output; a line break or control character could escape the comment.
+            continue
+        # Pull-request workflows hold the checks a gate should mirror; list them first.
+        workflows.append(("pull_request" not in text, relative, text))
+    found: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for _, relative, text in sorted(workflows):
+        for command in _workflow_run_lines(text):
+            if command in seen:
+                continue
+            seen.add(command)
+            found.append({"workflow": relative, "command": command})
+            if len(found) >= _CI_COMMAND_LIMIT:
+                return found
+    return found
+
+
+def _workflow_run_lines(text: str) -> list[str]:
+    lines = text.splitlines()
+    commands: list[str] = []
+    index = 0
+    while index < len(lines):
+        match = _RUN_KEY.match(lines[index])
+        index += 1
+        if not match:
+            continue
+        value = match["value"].strip()
+        key_column = len(match["indent"])
+        if value[:1] in {"|", ">"}:
+            block: list[str] = []
+            while index < len(lines):
+                line = lines[index]
+                if line.strip() and len(line) - len(line.lstrip()) <= key_column:
+                    break
+                block.append(line.strip())
+                index += 1
+            if value.startswith(">"):
+                block = [" ".join(part for part in block if part)]
+            pending = ""
+            for line in block:
+                line = pending + line
+                if line.endswith("\\"):
+                    pending = line[:-1].rstrip() + " "
+                    continue
+                pending = ""
+                commands.append(line)
+            if pending:
+                commands.append(pending.rstrip())
+        elif value:
+            if len(value) > 1 and value[0] == value[-1] and value[0] in {'"', "'"}:
+                value = value[1:-1]
+            commands.append(value)
+    cleaned: list[str] = []
+    for command in commands:
+        command = "".join(ch for ch in command if ch.isprintable()).strip()
+        if not command or command.startswith("#") or command in _SHELL_KEYWORDS:
+            continue
+        if _is_bookkeeping(command):
+            continue
+        if len(command) > _CI_COMMAND_WIDTH:
+            command = command[: _CI_COMMAND_WIDTH - 1] + "…"
+        cleaned.append(command)
+    return cleaned
+
+
+def _is_bookkeeping(command: str) -> bool:
+    """Skip a line only when every `&&`, `||` or `;` segment is bookkeeping.
+
+    `cd web && npm test` and `set -e; make lint` still carry a check. A trailing single
+    `&` starts a background service rather than a check.
+    """
+    if command.endswith("&") and not command.endswith("&&"):
+        return True
+    segments = [part.strip() for part in _COMMAND_SEPARATOR.split(command)]
+    return all(_bookkeeping_segment(part) for part in segments if part)
+
+
+def _bookkeeping_segment(segment: str) -> bool:
+    words = segment.split()
+    if words[0] in _BOOKKEEPING_WORDS or _ASSIGNMENT.match(segment):
+        return True
+    return words[0] == "git" and len(words) > 1 and words[1] in _BOOKKEEPING_GIT
+
+
+def _ci_commands_comment(commands: list[dict[str, str]]) -> str:
+    lines = [
+        "",
+        "# Commands your existing CI workflows run, found by `kwik-e-gate init`.",
+        "# The gate runs only the [[fast]] and [[full]] tables above. To check one of these",
+        "# locally, copy it into a table, using [\"sh\", \"-c\", \"...\"] when it needs a shell:",
+        "#",
+        "#   [[full]]",
+        '#   name = "tests"',
+        '#   argv = ["python", "-m", "pytest", "-q"]',
+        "#   timeout_seconds = 300.0",
+        '#   globs = ["**/*"]',
+        "#",
+    ]
+    for item in commands:
+        # Keep every derived byte inside one comment line, even if a caller passes
+        # unsanitized text: drop line breaks and other non-printable characters.
+        entry = f"{item['workflow']}: {item['command']}"
+        lines.append("# " + "".join(ch for ch in entry if ch.isprintable()))
+    return "\n".join(lines) + "\n"
 
 
 def _install_manifest_path(root: Path) -> Path:

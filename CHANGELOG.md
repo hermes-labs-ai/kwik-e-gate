@@ -1,5 +1,14 @@
 # kwik-e-gate changelog
 
+## Unreleased
+
+- `init` reports the checks it declared and warns when the profile declares only the
+  built-in syntax and whitespace checks, so a PASS is not mistaken for project
+  coverage. It also lists the `run:` commands from existing GitHub workflows, in its
+  output and as comments in `.hermes/gate.toml`, without running them.
+- Generated workflows pin the core Action to the v0.4.0 release commit `bf301fc`,
+  so CI runs the same core as PyPI `kwik-e-gate` 0.4.0.
+
 ## [0.4.0](https://github.com/hermes-labs-ai/kwik-e-gate/releases/tag/v0.4.0) — 2026-12-04
 
 - Generate adopter CI with the commit-pinned core Action, explicit PR and push
