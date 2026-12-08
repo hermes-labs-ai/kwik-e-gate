@@ -1,5 +1,13 @@
 # kwik-e-gate changelog
 
+## Unreleased
+
+- Show completion evidence at Stop: when a session changed code, the advisory hook
+  now names the producing engine and version, the checks that passed or failed, the
+  bound byte digest, the receipt location and whether it is fresh or reused, instead
+  of staying silent on PASS. It still never blocks, and never prints argv, command
+  output or profile bytes.
+
 ## [0.4.0](https://github.com/hermes-labs-ai/kwik-e-gate/releases/tag/v0.4.0) — 2026-12-04
 
 - Generate adopter CI with the commit-pinned core Action, explicit PR and push
