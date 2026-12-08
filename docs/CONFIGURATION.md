@@ -149,11 +149,11 @@ When a session changed code, the Stop hook runs (or reuses) the fast gate and sh
 the person one bounded line of evidence instead of staying silent on PASS:
 
 ```text
-Hermes Gate PASS: 2 of 2 fast checks passed on 2 changed files · bytes sha256:af58fb3b62b5 · checks: ruff 12ms, pytest 840ms · receipt .git/kwik-e-gate/receipts/fast.json (fresh)
-Hermes Gate FAIL: 1 of 2 fast checks run failed on 2 changed files · bytes sha256:af58fb3b62b5 · failed: pytest (exit 1) · passed: ruff · fast stops at the first failing check · receipt .git/kwik-e-gate/receipts/fast.json (fresh) · Run kwik-e-gate fast after addressing it.
+Hermes Gate PASS (kwik-e-gate <version>): 2 of 2 fast checks passed on 2 changed files · bytes sha256:af58fb3b62b5 · checks: ruff 12ms, pytest 840ms · receipt .git/kwik-e-gate/receipts/fast.json (fresh)
+Hermes Gate FAIL (kwik-e-gate <version>): 1 of 2 fast checks run failed on 2 changed files · bytes sha256:af58fb3b62b5 · failed: pytest (exit 1) · passed: ruff · fast stops at the first failing check · receipt .git/kwik-e-gate/receipts/fast.json (fresh) · Run kwik-e-gate fast after addressing it.
 ```
 
-`(reused: same bytes as <time> UTC)` means the PASS receipt from that time still matches
+The parenthesized engine and version name what produced the receipt. `(reused: same bytes as <time> UTC)` means the PASS receipt from that time still matches
 the current bytes, profile and implementation. Fast stops at the first failing check,
 so declared checks after it are not run and not listed. Linked worktrees keep Git
 metadata outside the checkout, so the line shows the receipt's absolute path there.

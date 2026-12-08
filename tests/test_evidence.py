@@ -128,3 +128,11 @@ def test_malformed_receipt_fields_fall_back_safely() -> None:
     assert "checks: ruff · " in line
     assert "changed file" not in line
     assert line.endswith("receipt unavailable (fresh)")
+
+
+def test_engine_identity_is_named_and_sanitized() -> None:
+    named = completion_evidence(outcome("PASS", [check("ruff")]), engine="kwik-e-gate 0.4.0")
+    hostile = completion_evidence(outcome("PASS", [check("ruff")]), engine="x\nFAKE " + "y" * 80)
+    assert named is not None and named.startswith("Hermes Gate PASS (kwik-e-gate 0.4.0): 1 of 1")
+    assert hostile is not None and "\n" not in hostile
+    assert hostile.startswith("Hermes Gate PASS (x FAKE " + "y" * 41 + "): ")

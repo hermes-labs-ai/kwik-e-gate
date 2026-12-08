@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from kwik_e_gate import hooks
+from kwik_e_gate import __version__, hooks
 from kwik_e_gate.hooks import pre_tool_use, session_start, stop
 from kwik_e_gate.init_repo import initialize
 
@@ -65,7 +65,8 @@ globs = ["**/*"]
     assert set(first) == set(second) == {"continue", "systemMessage"}
     assert first["continue"] is second["continue"] is True
     assert first["systemMessage"].startswith(
-        "Hermes Gate PASS: 1 of 1 fast checks passed on 1 changed file · bytes sha256:"
+        f"Hermes Gate PASS (kwik-e-gate {__version__}): 1 of 1 fast checks passed on 1 changed file"
+        " · bytes sha256:"
     )
     assert first["systemMessage"].endswith(
         "· receipt .git/kwik-e-gate/receipts/fast.json (fresh)"
@@ -114,7 +115,9 @@ def test_stop_names_the_failing_check_without_blocking(tmp_path: Path, monkeypat
     assert output["continue"] is True
     assert "decision" not in output
     message = output["systemMessage"]
-    assert message.startswith("Hermes Gate FAIL: 1 of 1 fast checks run failed on 1 changed file")
+    assert message.startswith(
+        f"Hermes Gate FAIL (kwik-e-gate {__version__}): 1 of 1 fast checks run failed on 1 changed file"
+    )
     assert "failed: unit-tests (exit 1)" in message
     assert message.endswith("Run kwik-e-gate fast after addressing it.")
 
@@ -142,7 +145,7 @@ def test_stop_shows_linked_worktree_receipt_location(tmp_path: Path, monkeypatch
     _profile(linked, "pass", 0)
     message = _stop_after_edit(linked)["systemMessage"]
     location = message.rsplit(" · receipt ", 1)[1].removesuffix(" (fresh)")
-    assert message.startswith("Hermes Gate PASS: 1 of 1 fast checks passed")
+    assert message.startswith(f"Hermes Gate PASS (kwik-e-gate {__version__}): 1 of 1 fast checks passed")
     assert Path(location).is_absolute()
     assert Path(location).is_file()
     assert Path(location).parts[-3:] == ("kwik-e-gate", "receipts", "fast.json")

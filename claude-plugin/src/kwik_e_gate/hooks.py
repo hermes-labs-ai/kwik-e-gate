@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from . import __version__
 from .classification import is_code_path
 from .command_detection import detect_boundary_command
 from .engine import boundary, fast
@@ -91,7 +92,9 @@ def stop(payload: dict[str, Any]) -> dict[str, Any]:
     outcome = fast(root, files=files)
     # Show what actually passed, on which bytes, whenever a receipt exists.
     # The line is shown to the person; it does not block or instruct the agent.
-    evidence = completion_evidence(outcome, receipt_path=_receipt_display(root, "fast"))
+    evidence = completion_evidence(
+        outcome, receipt_path=_receipt_display(root, "fast"), engine=f"kwik-e-gate {__version__}"
+    )
     if evidence is not None:
         return {"continue": True, "systemMessage": evidence}
     if outcome["status"] == Status.PASS:

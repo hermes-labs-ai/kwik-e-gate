@@ -76,7 +76,7 @@ With the Claude Code plugin or `kwik-e-gate install-codex`, the Stop hook shows 
 actually passed when a session changed code, without blocking the agent:
 
 ```text
-Hermes Gate PASS: 2 of 2 fast checks passed on 2 changed files · bytes sha256:af58fb3b62b5 · checks: ruff 12ms, pytest 840ms · receipt .git/kwik-e-gate/receipts/fast.json (fresh)
+Hermes Gate PASS (kwik-e-gate <version>): 2 of 2 fast checks passed on 2 changed files · bytes sha256:af58fb3b62b5 · checks: ruff 12ms, pytest 840ms · receipt .git/kwik-e-gate/receipts/fast.json (fresh)
 ```
 
 A failing check is named with its exit code instead. The line covers the declared checks on those bytes, not correctness. [Details](docs/CONFIGURATION.md#completion-evidence-at-stop)

@@ -24,7 +24,11 @@ _UNSAFE = re.compile(r"[\x00-\x1f\x7f]+")
 
 
 def completion_evidence(
-    outcome: dict[str, Any], *, receipt_path: str | None = None, label: str = "Hermes Gate"
+    outcome: dict[str, Any],
+    *,
+    receipt_path: str | None = None,
+    engine: str | None = None,
+    label: str = "Hermes Gate",
 ) -> str | None:
     """Render a PASS, FAIL or ERROR gate result as one bounded evidence line.
 
@@ -55,7 +59,8 @@ def completion_evidence(
     if isinstance(paths, list):
         headline += f" on {len(paths)} changed {'file' if len(paths) == 1 else 'files'}"
 
-    parts = [f"{label} {status}: {headline}"]
+    producer = _text(engine, 48)
+    parts = [f"{label} {status} ({producer}): {headline}" if producer else f"{label} {status}: {headline}"]
     digest = receipt.get("diff_sha256")
     if isinstance(digest, str) and digest:
         parts.append(f"bytes sha256:{_text(digest, DIGEST_PREFIX)}")
