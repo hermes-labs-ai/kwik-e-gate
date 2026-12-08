@@ -59,6 +59,17 @@ def test_publish_job_uploads_only_the_standalone_kwik_distribution() -> None:
     assert all("alias-dist" not in step.get("run", "") for step in jobs["build"]["steps"])
 
 
+def test_marketplace_action_release_bypasses_package_publication() -> None:
+    workflow_dir = ROOT / ".github/workflows"
+    pypi = yaml.safe_load((workflow_dir / "publish-core.yml").read_text())
+    npm = yaml.load((workflow_dir / "publish.yml").read_text(), Loader=yaml.BaseLoader)
+
+    assert pypi["jobs"]["build"]["if"] == "startsWith(github.event.release.tag_name, 'v')"
+    assert pypi["jobs"]["publish"]["needs"] == "build"
+    assert "if" not in pypi["jobs"]["publish"]
+    assert npm["on"]["push"]["tags"] == ["v*"]
+
+
 def test_kwik_wheel_owns_only_its_namespace_and_commands(built_dist: Path) -> None:
     with zipfile.ZipFile(built_dist / "dist" / f"kwik_e_gate-{VERSION}-py3-none-any.whl") as wheel:
         names = wheel.namelist()

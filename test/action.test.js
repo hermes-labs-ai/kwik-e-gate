@@ -133,7 +133,7 @@ test('root Marketplace action forwards the nested action contract with safe defa
   const rootAction = fs.readFileSync('action.yml', 'utf8');
   const nestedAction = fs.readFileSync('.github/actions/quick-gate/action.yml', 'utf8');
 
-  assert.match(rootAction, /^name: Quick Gate$/m);
+  assert.match(rootAction, /^name: Kwik-e-Gate JS\/TS Quality Gate$/m);
   assert.match(rootAction, /^author: Hermes Labs$/m);
   assert.match(rootAction, /branding:\n  color: blue\n  icon: check-circle/);
   assert.match(rootAction, /repair:\n    description:[^\n]+\n    required: false\n    default: "false"/);

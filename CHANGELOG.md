@@ -1,5 +1,11 @@
 # kwik-e-gate changelog
 
+## [Unreleased]
+
+- Use a distinct Marketplace name for the root JavaScript and TypeScript
+  Action. Allow Action-only GitHub releases without publishing Python or npm
+  packages.
+
 ## [0.4.0](https://github.com/hermes-labs-ai/kwik-e-gate/releases/tag/v0.4.0) — 2026-12-04
 
 - Generate adopter CI with the commit-pinned core Action, explicit PR and push
