@@ -70,6 +70,17 @@ The routing decision is local and deterministic. It does not read the code to in
 
 [Configuration reference](docs/CONFIGURATION.md) covers profiles, file globs, adapters, exclusions, and review policy.
 
+### When your agent says it is done
+
+With the Claude Code plugin or `kwik-e-gate install-codex`, the Stop hook shows what
+actually passed when a session changed code, without blocking the agent:
+
+```text
+Hermes Gate PASS: 2 of 2 fast checks passed on 2 changed files · bytes sha256:af58fb3b62b5 · checks: ruff 12ms, pytest 840ms · receipt .git/kwik-e-gate/receipts/fast.json (fresh)
+```
+
+A failing check is named with its exit code instead. The line covers the declared checks on those bytes, not correctness. [Details](docs/CONFIGURATION.md#completion-evidence-at-stop)
+
 ## Real example
 
 While building Kwik-E-Gate, we caught a scanner-scope bug in its own fast gate. The profile selected LintLang for `AGENTS.md`, but the old runner also sent `app.py` and `notes/SKILL.md` to that scanner. An out-of-scope warning failed the run. The fix passed only `AGENTS.md` to LintLang; the same changed inputs and diff digest then passed. Both runs produced receipts.

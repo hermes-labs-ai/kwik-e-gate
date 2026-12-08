@@ -143,6 +143,26 @@ If an older install or interrupted rollback left a backup, initialization accept
 only when the corresponding owner file still exists with identical bytes. A backup
 without that file, or with different bytes, parks until the owner resolves it.
 
+### Completion evidence at Stop
+
+When a session changed code, the Stop hook runs (or reuses) the fast gate and shows
+the person one bounded line of evidence instead of staying silent on PASS:
+
+```text
+Hermes Gate PASS: 2 of 2 fast checks passed on 2 changed files · bytes sha256:af58fb3b62b5 · checks: ruff 12ms, pytest 840ms · receipt .git/kwik-e-gate/receipts/fast.json (fresh)
+Hermes Gate FAIL: 1 of 2 fast checks run failed on 2 changed files · bytes sha256:af58fb3b62b5 · failed: pytest (exit 1) · passed: ruff · fast stops at the first failing check · receipt .git/kwik-e-gate/receipts/fast.json (fresh) · Run kwik-e-gate fast after addressing it.
+```
+
+`(reused: same bytes as <time> UTC)` means the PASS receipt from that time still matches
+the current bytes, profile and implementation. Fast stops at the first failing check,
+so declared checks after it are not run and not listed. Linked worktrees keep Git
+metadata outside the checkout, so the line shows the receipt's absolute path there.
+The line names checks, exit codes, timings and a digest prefix only; it never includes
+argv, command output or profile bytes. The hook remains advisory: it never returns
+`decision: block`, and the line covers the declared checks on those bytes, not
+correctness. `NOT_APPLICABLE`, `NOT_CONFIGURED` and other runs without an executed
+check keep the existing status message.
+
 ### Hook command scope
 
 PreToolUse recognizes literal `git commit`, `git push`, `gh pr create` and `gh pr ready`

@@ -61,9 +61,91 @@ globs = ["**/*"]
     (root / "source.py").write_text("x = 1\n", encoding="utf-8")
     first = stop({"cwd": str(root), "session_id": "s", "stop_hook_active": False})
     second = stop({"cwd": str(root), "session_id": "s", "stop_hook_active": True})
-    assert first == {"continue": True}
-    assert second == {"continue": True}
+    # Advisory: the person sees the evidence; the agent is never blocked.
+    assert set(first) == set(second) == {"continue", "systemMessage"}
+    assert first["continue"] is second["continue"] is True
+    assert first["systemMessage"].startswith(
+        "Hermes Gate PASS: 1 of 1 fast checks passed on 1 changed file · bytes sha256:"
+    )
+    assert first["systemMessage"].endswith(
+        "· receipt .git/kwik-e-gate/receipts/fast.json (fresh)"
+    )
+    assert "(reused: same bytes as " in second["systemMessage"]
     assert not (root / ".hermes" / "receipt.json").exists()
+
+
+def _profile(root: Path, name: str, code: int, globs: str = '["**/*"]') -> None:
+    (root / ".hermes").mkdir()
+    (root / ".hermes" / "gate.toml").write_text(
+        f"""[gate]
+fast_budget_seconds = 8.0
+full_required_local = false
+exclusions = [".git/**"]
+[lintlang]
+enabled = false
+argv = ["lintlang", "scan", "{{files}}"]
+trigger_globs = []
+[review]
+argv = ["coderabbit", "--agent"]
+material_severities = ["critical", "major"]
+material_categories = ["correctness"]
+fallback_argv = []
+[[fast]]
+name = "{name}"
+argv = {json.dumps([sys.executable, "-c", f"raise SystemExit({code})"])}
+timeout_seconds = 1.0
+globs = {globs}
+""",
+        encoding="utf-8",
+    )
+
+
+def _stop_after_edit(root: Path) -> dict:
+    session_start({"cwd": str(root), "session_id": "s", "source": "startup"})
+    (root / "source.py").write_text("x = 1\n", encoding="utf-8")
+    return stop({"cwd": str(root), "session_id": "s", "stop_hook_active": False})
+
+
+def test_stop_names_the_failing_check_without_blocking(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    root = repo(tmp_path)
+    _profile(root, "unit-tests", 1)
+    output = _stop_after_edit(root)
+    assert output["continue"] is True
+    assert "decision" not in output
+    message = output["systemMessage"]
+    assert message.startswith("Hermes Gate FAIL: 1 of 1 fast checks run failed on 1 changed file")
+    assert "failed: unit-tests (exit 1)" in message
+    assert message.endswith("Run kwik-e-gate fast after addressing it.")
+
+
+def test_stop_keeps_status_message_when_no_check_applied(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    root = repo(tmp_path)
+    _profile(root, "js-only", 0, globs='["**/*.js"]')
+    output = _stop_after_edit(root)
+    assert output == {
+        "continue": True,
+        "systemMessage": "Hermes Gate NOT_APPLICABLE: no commands matched changed files. "
+        "Run kwik-e-gate fast after addressing it.",
+    }
+
+
+def test_stop_shows_linked_worktree_receipt_location(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    main = repo(tmp_path)
+    (main / "README").write_text("seed\n", encoding="utf-8")
+    git(main, "add", "README")
+    git(main, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "seed")
+    linked = tmp_path / "linked"
+    git(main, "worktree", "add", "-q", str(linked))
+    _profile(linked, "pass", 0)
+    message = _stop_after_edit(linked)["systemMessage"]
+    location = message.rsplit(" · receipt ", 1)[1].removesuffix(" (fresh)")
+    assert message.startswith("Hermes Gate PASS: 1 of 1 fast checks passed")
+    assert Path(location).is_absolute()
+    assert Path(location).is_file()
+    assert Path(location).parts[-3:] == ("kwik-e-gate", "receipts", "fast.json")
 
 
 def test_pretool_blocks_real_commit_but_not_quoted_prose(tmp_path: Path) -> None:

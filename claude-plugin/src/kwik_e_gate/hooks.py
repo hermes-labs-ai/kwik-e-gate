@@ -10,6 +10,7 @@ from typing import Any
 from .classification import is_code_path
 from .command_detection import detect_boundary_command
 from .engine import boundary, fast
+from .evidence import completion_evidence
 from .gitstate import (
     ContentReadError,
     git,
@@ -18,6 +19,7 @@ from .gitstate import (
     session_changed_paths,
     snapshot,
 )
+from .receipts import receipt_path
 from .status import Status
 
 _REPOSITORY_ENV = {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_NAMESPACE"}
@@ -87,6 +89,11 @@ def stop(payload: dict[str, Any]) -> dict[str, Any]:
     if not files:
         return {"continue": True}
     outcome = fast(root, files=files)
+    # Show what actually passed, on which bytes, whenever a receipt exists.
+    # The line is shown to the person; it does not block or instruct the agent.
+    evidence = completion_evidence(outcome, receipt_path=_receipt_display(root, "fast"))
+    if evidence is not None:
+        return {"continue": True, "systemMessage": evidence}
     if outcome["status"] == Status.PASS:
         return {"continue": True}
     reason = str(outcome.get("reason") or "fast gate did not pass")
@@ -94,6 +101,19 @@ def stop(payload: dict[str, Any]) -> dict[str, Any]:
         "continue": True,
         "systemMessage": f"Hermes Gate {outcome['status']}: {reason}. Run kwik-e-gate fast after addressing it.",
     }
+
+
+def _receipt_display(root: Path, kind: str) -> str | None:
+    """Receipt location for display: repository-relative when possible.
+
+    Linked worktrees keep Git metadata outside the checkout, so the absolute
+    path is shown there. Presentation must never fail the hook.
+    """
+    try:
+        path = receipt_path(root, kind)
+        return str(path.relative_to(root)) if path.is_relative_to(root) else str(path)
+    except Exception:  # noqa: BLE001 - display only; fall back to "unavailable"
+        return None
 
 
 def pre_tool_use(payload: dict[str, Any]) -> dict[str, Any]:
