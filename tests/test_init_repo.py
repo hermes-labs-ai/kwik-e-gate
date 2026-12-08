@@ -921,3 +921,37 @@ def test_comment_writer_keeps_unsanitized_entries_inside_comments() -> None:
     ])
     assert all(line.startswith("#") for line in text.strip("\n").splitlines())
     assert tomllib.loads(text) == {}
+
+
+def test_ci_command_scan_skips_script_steps_and_heredoc_bodies() -> None:
+    workflow = """jobs:
+  check:
+    steps:
+      - name: Inline Python
+        shell: python
+        run: |
+          import json
+          print(json.dumps({}))
+      - run: |
+          cat > pins.txt <<'EOF'
+          lintlang==0.9.0
+          EOF
+          python - <<-PY
+          import sys
+          PY
+          pytest -q
+        shell: bash
+      - shell: node {0}
+        run: console.log(1)
+      - shell: bash -euo pipefail {0}
+        run: make lint
+      - run: go vet ./...
+      - run: tr a b <<< "x"
+"""
+    assert init_repo._workflow_run_lines(workflow) == [
+        "python - <<-PY",
+        "pytest -q",
+        "make lint",
+        "go vet ./...",
+        'tr a b <<< "x"',
+    ]

@@ -43,6 +43,11 @@ _BOOKKEEPING_GIT = frozenset({
 })
 _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=\S*$")
 _COMMAND_SEPARATOR = re.compile(r"&&|\|\||;")
+_SHELL_KEY = re.compile(r"^(?P<indent>\s*(?:-\s+)?)shell:\s*(?P<value>\S.*)$")
+# Steps with another `shell:` (python, node, a custom `perl {0}`) hold source code, not
+# commands.
+_COMMAND_SHELLS = frozenset({"bash", "sh", "pwsh", "powershell", "cmd"})
+_HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)(?P<word>[A-Za-z_][A-Za-z0-9_]*)\1")
 DEFAULT_PNPM_VERSION = "12.11.2"
 INTEGRATION_FILES = frozenset({
     ".hermes/gate.toml",
@@ -711,11 +716,13 @@ def _workflow_run_lines(text: str) -> list[str]:
     index = 0
     while index < len(lines):
         match = _RUN_KEY.match(lines[index])
+        run_index = index
         index += 1
         if not match:
             continue
         value = match["value"].strip()
         key_column = len(match["indent"])
+        found: list[str] = []
         if value[:1] in {"|", ">"}:
             block: list[str] = []
             while index < len(lines):
@@ -727,19 +734,32 @@ def _workflow_run_lines(text: str) -> list[str]:
             if value.startswith(">"):
                 block = [" ".join(part for part in block if part)]
             pending = ""
+            heredoc_end = ""
             for line in block:
+                if heredoc_end:
+                    # A heredoc body is data for the command above, not a command.
+                    if line == heredoc_end:
+                        heredoc_end = ""
+                    continue
                 line = pending + line
                 if line.endswith("\\"):
                     pending = line[:-1].rstrip() + " "
                     continue
                 pending = ""
-                commands.append(line)
+                found.append(line)
+                heredoc = _HEREDOC.search(line)
+                if heredoc:
+                    heredoc_end = heredoc["word"]
             if pending:
-                commands.append(pending.rstrip())
+                found.append(pending.rstrip())
         elif value:
             if len(value) > 1 and value[0] == value[-1] and value[0] in {'"', "'"}:
                 value = value[1:-1]
-            commands.append(value)
+            found.append(value)
+        shell = _step_shell(lines, run_index, key_column)
+        if shell and shell.split()[0] not in _COMMAND_SHELLS:
+            continue
+        commands.extend(found)
     cleaned: list[str] = []
     for command in commands:
         command = "".join(ch for ch in command if ch.isprintable()).strip()
@@ -751,6 +771,37 @@ def _workflow_run_lines(text: str) -> list[str]:
             command = command[: _CI_COMMAND_WIDTH - 1] + "…"
         cleaned.append(command)
     return cleaned
+
+
+def _step_shell(lines: list[str], index: int, key_column: int) -> str:
+    """Return the `shell:` declared by the workflow step that owns `lines[index]`."""
+
+    def indent(line: str) -> int:
+        return len(line) - len(line.lstrip())
+
+    def opens_step(line: str) -> bool:
+        return line.lstrip().startswith("- ") and indent(line) == key_column - 2
+
+    start = index
+    while not opens_step(lines[start]):
+        start -= 1
+        if start < 0:
+            return ""
+        line = lines[start]
+        if line.strip() and not line.lstrip().startswith("#") and indent(line) < key_column \
+                and not opens_step(line):
+            return ""
+    end = index + 1
+    while end < len(lines):
+        line = lines[end]
+        if line.strip() and not line.lstrip().startswith("#") and indent(line) < key_column:
+            break
+        end += 1
+    for line in lines[start:end]:
+        match = _SHELL_KEY.match(line)
+        if match and len(match["indent"]) == key_column:
+            return match["value"].strip().strip("'\"")
+    return ""
 
 
 def _is_bookkeeping(command: str) -> bool:
