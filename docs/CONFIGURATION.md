@@ -5,6 +5,23 @@ integration; inspect it before adopting it. The install manifest/backups and rec
 live under the worktree's Git directory. `uninstall-repo` restores installed files
 only while they still match installed bytes.
 
+### What `init` declares
+
+`init` declares only the checks it recognizes: Python syntax and pytest for Python
+projects (plus Ruff when it is installed), `package.json` scripts named `lint`,
+`typecheck`, `test`, and `build`, and a whitespace `diff-check`. Its JSON output lists
+them under `declared_checks`. When the profile declares nothing beyond the built-in
+`python-parse` and `diff-check`, `warnings` says that a PASS does not cover tests,
+linters, or builds.
+
+`ci_commands` lists the `run:` commands found in the repository's existing
+`.github/workflows` files, excluding the generated `hermes-quality.yml`. The same list
+is appended to `.hermes/gate.toml` as comments, so you can copy the commands you want
+into `[[fast]]` or `[[full]]` tables. Workflows that run on pull requests are listed
+first. A line made only of shell bookkeeping, such as `echo`, `cd`, variable
+assignments, or `git config`/`push`, is skipped; `cd web && npm test` is kept. The scan is line-based, keeps at most 40 commands, and
+never runs them. Use `["sh", "-c", "..."]` for a command that needs a shell.
+
 ## Deterministic checks
 
 Each `[[fast]]` or `[[full]]` entry has `name`, `argv` (a nonempty string array),

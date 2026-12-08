@@ -746,3 +746,232 @@ def test_init_and_uninstall_linked_worktree_keep_git_metadata_placement(tmp_path
     assert initialize(linked)["status"] == "PASS"
     assert (git_dir(linked) / "kwik-e-gate" / "install.json").exists()
     assert uninstall(linked)["status"] == "PASS"
+
+
+_GO_CI = """\
+name: test
+on: [pull_request]
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: go vet ./...
+      - name: gofmt
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            exit 1
+          fi
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test
+        run: >-
+          go test
+          -v ./...
+      - run: "go test -race ./..."
+      - run: |
+          go build \\
+            -o server ./cmd/server
+          # a comment line
+      - run: go vet ./...
+"""
+
+
+def test_init_warns_when_only_builtin_checks_are_declared(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    (root / ".github" / "workflows").mkdir(parents=True)
+    git(root, "init", "-q")
+    (root / "go.mod").write_text("module example.com/fixture\n")
+    (root / ".github/workflows/test.yml").write_text(_GO_CI)
+
+    outcome = initialize(root)
+
+    assert outcome["status"] == "PASS"
+    assert outcome["declared_checks"] == {"fast": ["diff-check"], "full": ["diff-check"]}
+    assert len(outcome["warnings"]) == 1
+    assert "PASS does not cover tests, linters, or builds" in outcome["warnings"][0]
+    assert [item["command"] for item in outcome["ci_commands"]] == [
+        "go vet ./...",
+        'if [ -n "$(gofmt -l .)" ]; then',
+        "go test -v ./...",
+        "go test -race ./...",
+        "go build -o server ./cmd/server",
+    ]
+    assert {item["workflow"] for item in outcome["ci_commands"]} == {".github/workflows/test.yml"}
+    text = (root / ".hermes/gate.toml").read_text()
+    assert "# .github/workflows/test.yml: go test -race ./..." in text
+    profile = tomllib.loads(text)
+    assert [stage["name"] for stage in profile["full"]] == ["diff-check"]
+
+
+def test_init_does_not_warn_when_project_checks_are_declared(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    git(root, "init", "-q")
+    (root / "requirements.txt").write_text("")
+
+    outcome = initialize(root)
+
+    assert outcome["status"] == "PASS"
+    assert "pytest" in outcome["declared_checks"]["full"]
+    assert outcome["warnings"] == []
+    assert outcome["ci_commands"] == []
+    assert "Commands your existing CI workflows run" not in (root / ".hermes/gate.toml").read_text()
+
+
+def test_init_ci_command_scan_is_bounded_and_skips_its_own_workflow(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    workflows = root / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    git(root, "init", "-q")
+    (root / "requirements.txt").write_text("")
+    (workflows / "hermes-quality.yml").write_text("jobs:\n  g:\n    steps:\n      - run: generated\n")
+    long_command = "make " + "x" * 400
+    (workflows / "a-release.yml").write_text(
+        "on: release\njobs:\n  r:\n    steps:\n      - run: release-only\n"
+    )
+    (workflows / "ci.yaml").write_text(
+        "on: [pull_request]\njobs:\n  a:\n    steps:\n"
+        f"      - run: {long_command}\n"
+        "      - run: lint-bell\x07\n"
+        "      - run: echo skipped\n"
+        "      - run: git push\n"
+        "      - run: SERVER_PID=$!\n"
+        "      - run: ./server &\n"
+        "      - run: git diff --exit-code\n"
+        "      - run: cd web && npm test\n"
+        "      - run: set -e; make lint\n"
+        "      - run: sudo make test\n"
+        "      - run: source .venv/bin/activate && pytest\n"
+        "      - run: echo done; exit 1\n"
+        + "".join(f"      - run: step-{n}\n" for n in range(60))
+    )
+    (workflows / "notes.txt").write_text("run: not-a-workflow\n")
+
+    outcome = initialize(root, force=True)
+
+    assert outcome["status"] == "PASS"
+    commands = [item["command"] for item in outcome["ci_commands"]]
+    assert len(commands) == init_repo._CI_COMMAND_LIMIT
+    assert "generated" not in commands and "not-a-workflow" not in commands
+    assert "release-only" not in commands, "pull-request workflows fill the list first"
+    assert commands[1:7] == [
+        "lint-bell",
+        "git diff --exit-code",
+        "cd web && npm test",
+        "set -e; make lint",
+        "sudo make test",
+        "source .venv/bin/activate && pytest",
+    ]
+    assert not {
+        "echo skipped", "git push", "SERVER_PID=$!", "./server &", "echo done; exit 1",
+    } & set(commands)
+    assert len(commands[0]) == init_repo._CI_COMMAND_WIDTH and commands[0].endswith("…")
+    assert all(ch.isprintable() for command in commands for ch in command)
+    tomllib.loads((root / ".hermes/gate.toml").read_text())
+
+
+def test_generated_workflow_pins_the_released_core_action(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    git(root, "init", "-q")
+    (root / "requirements.txt").write_text("")
+    assert initialize(root)["status"] == "PASS"
+    workflow = (root / ".github/workflows/hermes-quality.yml").read_text()
+    assert ".github/actions/kwik-e-gate@bf301fca6bca633617d896131005b060e7c6b0c8" in workflow
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "ci\n[gate]\nfull_required_local = true\nreview_required = true\n#.yml",
+        "ci\r\n[[full]]\r\nname = \"injected\"\r\nargv = [\"true\"]\r\n#.yml",
+        "ci\x1b[2K\x0b\x0c\u2028[gate]\u2029.yml",
+    ],
+)
+def test_unusual_workflow_file_names_cannot_add_active_toml(tmp_path: Path, name: str) -> None:
+    root = tmp_path / "repo"
+    workflows = root / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    git(root, "init", "-q")
+    (root / "requirements.txt").write_text("")
+    try:
+        (workflows / name).write_text("on: [pull_request]\njobs:\n  a:\n    steps:\n      - run: hidden-check\n")
+    except OSError:
+        pytest.skip("filesystem rejects this file name")
+    (workflows / "ci.yml").write_text("on: [pull_request]\njobs:\n  a:\n    steps:\n      - run: visible-check\n")
+
+    outcome = initialize(root)
+
+    assert outcome["status"] == "PASS"
+    assert outcome["ci_commands"] == [{"workflow": ".github/workflows/ci.yml", "command": "visible-check"}]
+    text = (root / ".hermes/gate.toml").read_text()
+    comment = text[text.index("# Commands your existing CI workflows run"):]
+    assert all(line.startswith("#") for line in comment.splitlines())
+    profile = tomllib.loads(text)
+    assert profile["gate"]["full_required_local"] is False
+    assert profile["gate"]["review_required"] is False
+    assert {stage["name"] for stage in profile["full"]} <= {"ruff", "pytest"}
+
+
+def test_comment_writer_keeps_unsanitized_entries_inside_comments() -> None:
+    text = init_repo._ci_commands_comment([
+        {"workflow": ".github/workflows/x\n[gate]\nreview_required = true", "command": "a\rb = 1\u2028c"},
+    ])
+    assert all(line.startswith("#") for line in text.strip("\n").splitlines())
+    assert tomllib.loads(text) == {}
+
+
+def test_ci_command_scan_skips_script_steps_and_heredoc_bodies() -> None:
+    workflow = """jobs:
+  check:
+    steps:
+      - name: Inline Python
+        shell: python
+        run: |
+          import json
+          print(json.dumps({}))
+      - run: |
+          cat > pins.txt <<'EOF'
+          lintlang==0.9.0
+          EOF
+          python - <<-PY
+          import sys
+          PY
+          pytest -q
+        shell: bash
+      - shell: node {0}
+        run: console.log(1)
+      - shell: bash -euo pipefail {0}
+        run: make lint
+      - run: go vet ./...
+      - run: tr a b <<< "x"
+"""
+    assert init_repo._workflow_run_lines(workflow) == [
+        "python - <<-PY",
+        "pytest -q",
+        "make lint",
+        "go vet ./...",
+        'tr a b <<< "x"',
+    ]
+
+
+def test_ci_command_scan_keeps_commands_after_a_text_that_only_looks_like_a_heredoc() -> None:
+    workflow = """jobs:
+  check:
+    steps:
+      - run: |
+          echo "notes<<EOF" >> "$GITHUB_OUTPUT"
+          pytest -q
+          echo $((1<<4)) # no <<EOF here either
+          make lint
+          python - <<PY
+          ruff check .
+"""
+    assert init_repo._workflow_run_lines(workflow) == [
+        "pytest -q",
+        "make lint",
+        "python - <<PY",
+        "ruff check .",
+    ]
