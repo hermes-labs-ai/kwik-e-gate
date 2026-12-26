@@ -32,7 +32,7 @@ def render(value: dict) -> str | None:
 def test_pass_shows_what_ran_on_which_bytes() -> None:
     line = render(outcome("PASS", [check("ruff"), check("pytest", elapsed_ms=840)]))
     assert line == (
-        "Hermes Gate PASS: 2 of 2 fast checks passed on 2 changed files"
+        "Hermes Gate PASS: 2 of 2 fast checks passed · inputs: 2 changed files"
         " · bytes sha256:af58fb3b62b5 · checks: ruff 12ms, pytest 840ms"
         f" · receipt {RECEIPT} (fresh)"
     )
@@ -47,7 +47,7 @@ def test_reused_receipt_is_labelled_with_its_original_time() -> None:
 def test_failure_names_the_failing_check_and_first_failure_stop() -> None:
     line = render(outcome("FAIL", [check("ruff"), check("pytest", "FAIL", returncode=1)]))
     assert line == (
-        "Hermes Gate FAIL: 1 of 2 fast checks run failed on 2 changed files"
+        "Hermes Gate FAIL: 1 of 2 fast checks run failed · inputs: 2 changed files"
         " · bytes sha256:af58fb3b62b5 · failed: pytest (exit 1) · passed: ruff"
         f" · fast stops at the first failing check · receipt {RECEIPT} (fresh)"
         " · Run kwik-e-gate fast after addressing it."
@@ -68,7 +68,7 @@ def test_gate_failure_without_failing_check_is_not_contradictory() -> None:
     )
     assert budget is not None and changed is not None
     assert budget.startswith(
-        "Hermes Gate FAIL: 1 fast checks passed, but the gate result is FAIL on 2 changed files"
+        "Hermes Gate FAIL: 1 fast checks passed, but the gate result is FAIL · inputs: 2 changed files"
     )
     assert "reason: fast budget exhausted" in budget
     assert "first failing check" not in budget
@@ -92,6 +92,32 @@ def test_never_leaks_argv_or_output_and_strips_control_characters() -> None:
     assert "lint Injected: PASS (exit 2 All good)" in line
 
 
+def test_unicode_controls_cannot_split_or_reorder_evidence() -> None:
+    line = completion_evidence(
+        outcome("FAIL", [check("lint\u2028中文", "FAIL", reason="one\u202e\u2069two")]),
+        engine="cli\x85test", label="Gate\x9btest", receipt_path="foo\u2029bar",
+    )
+    assert line is not None and len(line.splitlines()) == 1
+    assert line.startswith("Gate test FAIL (cli test): ")
+    assert "lint 中文 (one two)" in line
+    assert "receipt foo bar (fresh)" in line
+
+
+def test_gate_error_survives_a_failed_check() -> None:
+    line = render(outcome("ERROR", [check("lint", "FAIL", returncode=1)],
+                          reason="check inputs or contract changed during execution"))
+    assert line is not None and "failed: lint (exit 1)" in line
+    assert "reason: check inputs or contract changed during execution" in line
+
+
+def test_long_check_list_preserves_receipt_and_freshness() -> None:
+    data = outcome("PASS", [check("a" * 40) for _ in range(8)], cached=True)
+    path = "/repo/" + "deep/" * 60 + "receipts/fast.json"
+    line = completion_evidence(data, receipt_path=path)
+    assert line is not None and len(line) <= MAX_MESSAGE
+    assert line.endswith("receipts/fast.json (reused: same bytes as 2026-12-07T21:40:12 UTC)")
+
+
 def test_bounded_and_keeps_the_instruction_when_truncated() -> None:
     passing = [check(f"check-{index}-" + "x" * 200) for index in range(20)]
     failing = [check("f-" + "y" * 200, "FAIL", reason="z" * 200), *passing]
@@ -100,7 +126,8 @@ def test_bounded_and_keeps_the_instruction_when_truncated() -> None:
     assert pass_line is not None and fail_line is not None
     assert len(pass_line) <= MAX_MESSAGE and len(fail_line) <= MAX_MESSAGE
     assert "+14 more" in pass_line
-    assert fail_line.endswith("… · Run kwik-e-gate fast after addressing it.")
+    assert fail_line.endswith("p" * 239 + " (fresh) · Run kwik-e-gate fast after addressing it.")
+    assert "… · receipt …" in fail_line
     long_path = "/very/" + "deep/" * 60 + "kwik-e-gate/receipts/fast.json"
     tail = completion_evidence(outcome("PASS", [check("ruff")]), receipt_path=long_path)
     assert tail is not None

@@ -20,7 +20,8 @@ MAX_MESSAGE = 600
 DIGEST_PREFIX = 12
 RENDERED_STATUSES = frozenset({"PASS", "FAIL", "ERROR"})
 
-_UNSAFE = re.compile(r"[\x00-\x1f\x7f]+")
+# Keep receipt text on one line without terminal or bidirectional controls.
+_UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]+")
 
 
 def completion_evidence(
@@ -57,29 +58,30 @@ def completion_evidence(
         headline = f"{len(passed)} {kind} checks passed, but the gate result is {status}"
     paths = receipt.get("checked_paths")
     if isinstance(paths, list):
-        headline += f" on {len(paths)} changed {'file' if len(paths) == 1 else 'files'}"
+        headline += f" · inputs: {len(paths)} changed {'file' if len(paths) == 1 else 'files'}"
 
+    label = _text(label, MAX_NAME) or "Hermes Gate"
     producer = _text(engine, 48)
     parts = [f"{label} {status} ({producer}): {headline}" if producer else f"{label} {status}: {headline}"]
     digest = receipt.get("diff_sha256")
     if isinstance(digest, str) and digest:
         parts.append(f"bytes sha256:{_text(digest, DIGEST_PREFIX)}")
+    if status != "PASS":
+        reason = _text(outcome.get("reason") or receipt.get("reason"), MAX_REASON)
+        if reason:
+            parts.append(f"reason: {reason}")
     if failed:
         parts.append("failed: " + _names(failed, with_reason=True))
     if passed:
         parts.append(("passed: " if status != "PASS" else "checks: ") + _names(
             passed, with_timing=status == "PASS"
         ))
-    if status != "PASS" and not failed:
-        reason = _text(outcome.get("reason") or receipt.get("reason"), MAX_REASON)
-        if reason:
-            parts.append(f"reason: {reason}")
     if failed and kind == "fast":
         parts.append("fast stops at the first failing check")
     location = _tail(receipt_path, MAX_PATH) or "unavailable"
-    parts.append(f"receipt {location} ({_freshness(outcome, receipt)})")
-
-    tail = f" · Run kwik-e-gate {kind} after addressing it." if status != "PASS" else ""
+    tail = f" · receipt {location} ({_freshness(outcome, receipt)})"
+    if status != "PASS":
+        tail += f" · Run kwik-e-gate {kind} after addressing it."
     body = " · ".join(parts)
     room = MAX_MESSAGE - len(tail)
     if len(body) > room:

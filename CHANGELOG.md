@@ -1,7 +1,10 @@
 # kwik-e-gate changelog
 
-## Unreleased
+## [Unreleased]
 
+- Use a distinct Marketplace name for the root JavaScript and TypeScript
+  Action. Allow Action-only GitHub releases without publishing Python or npm
+  packages.
 - Show completion evidence at Stop: when a session changed code, the advisory hook
   now names the producing engine and version, the checks that passed or failed, the
   bound byte digest, the receipt location and whether it is fresh or reused, instead

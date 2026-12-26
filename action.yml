@@ -1,4 +1,4 @@
-name: Quick Gate
+name: Kwik-e-Gate JS/TS Quality Gate
 description: Run Hermes Labs' deterministic JavaScript and TypeScript quality gate.
 author: Hermes Labs
 

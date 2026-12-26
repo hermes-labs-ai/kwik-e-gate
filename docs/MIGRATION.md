@@ -140,6 +140,12 @@ Adopted repositories also require their own Gate fast/review/full receipts at bo
 
 ## Publication sequence for maintainers
 
+For a Marketplace-only release of the root JavaScript/TypeScript Action, use
+an `action-vX.Y.Z` tag on reviewed source and publish the GitHub release
+without marking it as the latest package release. The tag does not match the
+npm push filter, and the PyPI workflow skips its build and publish jobs.
+Verify the packaged Action on the reviewed source before creating the tag.
+
 1. Review and merge the combined candidate using repository checks and exact receipts.
    Before creating a tag, verify the npm publisher and the `kwik-e-gate` PyPI trusted-publisher
    binding against the new repository, `publish-core.yml`, and the protected `pypi`

@@ -65,7 +65,7 @@ globs = ["**/*"]
     assert set(first) == set(second) == {"continue", "systemMessage"}
     assert first["continue"] is second["continue"] is True
     assert first["systemMessage"].startswith(
-        f"Hermes Gate PASS (kwik-e-gate {__version__}): 1 of 1 fast checks passed on 1 changed file"
+        f"Hermes Gate PASS (kwik-e-gate {__version__}): 1 of 1 fast checks passed · inputs: 1 changed file"
         " · bytes sha256:"
     )
     assert first["systemMessage"].endswith(
@@ -116,10 +116,22 @@ def test_stop_names_the_failing_check_without_blocking(tmp_path: Path, monkeypat
     assert "decision" not in output
     message = output["systemMessage"]
     assert message.startswith(
-        f"Hermes Gate FAIL (kwik-e-gate {__version__}): 1 of 1 fast checks run failed on 1 changed file"
+        f"Hermes Gate FAIL (kwik-e-gate {__version__}): 1 of 1 fast checks run failed · inputs: 1 changed file"
     )
     assert "failed: unit-tests (exit 1)" in message
     assert message.endswith("Run kwik-e-gate fast after addressing it.")
+
+
+def test_stop_distinguishes_inputs_from_check_coverage(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    root = repo(tmp_path)
+    _profile(root, "python-only", 0, globs='["**/*.py"]')
+    session_start({"cwd": str(root), "session_id": "s", "source": "startup"})
+    (root / "app.py").write_text("x = 1", encoding="utf-8")
+    (root / "app.js").write_text("let x = 1", encoding="utf-8")
+    message = stop({"cwd": str(root), "session_id": "s", "stop_hook_active": False})["systemMessage"]
+    assert "1 of 1 fast checks passed · inputs: 2 changed files" in message
+    assert "checks: python-only" in message
 
 
 def test_stop_keeps_status_message_when_no_check_applied(tmp_path: Path, monkeypatch) -> None:
