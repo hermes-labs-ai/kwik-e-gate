@@ -1,0 +1,46 @@
+name: quickstart
+
+# Replays the README quickstart as written, installing the pinned release from PyPI in a
+# scrubbed environment. The weekly run catches drift in PyPI, runner images, or Git.
+on:
+  pull_request:
+    branches: [main]
+    paths: [README.md, scripts/replay_quickstart.py, .github/workflows/quickstart.yml]
+  push:
+    branches: [main]
+    paths: [README.md, scripts/replay_quickstart.py, .github/workflows/quickstart.yml]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The README's minimum Python.
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.11"
+      # The "Check your own repository" example declares `go test`; runner images do
+      # not all ship Go, so provision it rather than skip that step.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          cache: false
+      - name: Replay the README quickstart
+        run: python3 scripts/replay_quickstart.py --out "$RUNNER_TEMP/quickstart" --require-go
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: quickstart-replay-${{ matrix.os }}
+          path: ${{ runner.temp }}/quickstart
