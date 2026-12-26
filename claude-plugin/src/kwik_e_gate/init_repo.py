@@ -42,7 +42,7 @@ _BOOKKEEPING_GIT = frozenset({
     "add", "checkout", "commit", "config", "fetch", "pull", "push", "remote", "switch", "tag",
 })
 _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=\S*$")
-_COMMAND_SEPARATOR = re.compile(r"&&|\|\||;")
+_COMMAND_SEPARATOR = re.compile(r"&&|\|[|&]?|;")
 _SHELL_KEY = re.compile(r"^(?P<indent>\s*(?:-\s+)?)shell:\s*(?P<value>\S.*)$")
 # Steps with another `shell:` (python, node, a custom `perl {0}`) hold source code, not
 # commands.
@@ -753,6 +753,7 @@ def _workflow_run_lines(text: str) -> list[str]:
         commands.extend(found)
     cleaned: list[str] = []
     for command in commands:
+        command = command.replace("\t", " ")
         command = "".join(ch for ch in command if ch.isprintable()).strip()
         if not command or command.startswith("#") or command in _SHELL_KEYWORDS:
             continue
@@ -850,15 +851,43 @@ def _step_shell(lines: list[str], index: int, key_column: int) -> str:
 
 
 def _is_bookkeeping(command: str) -> bool:
-    """Skip a line only when every `&&`, `||` or `;` segment is bookkeeping.
+    """Skip a line only when every command in the chain or pipeline is bookkeeping.
 
     `cd web && npm test` and `set -e; make lint` still carry a check. A trailing single
     `&` starts a background service rather than a check.
     """
     if command.endswith("&") and not command.endswith("&&"):
         return True
-    segments = [part.strip() for part in _COMMAND_SEPARATOR.split(command)]
-    return all(_bookkeeping_segment(part) for part in segments if part)
+    # Inspect unquoted separators without treating literal pipes in messages as commands.
+    start = index = 0
+    quote = ""
+    while index < len(command):
+        char = command[index]
+        if char == "\\" and quote != "'":
+            index += 2
+            continue
+        # A bookkeeping command can run a check in a substitution, even in double
+        # quotes. Keep the line rather than trying to parse nested shell syntax.
+        if quote != "'" and (
+            char == "`" or (command.startswith("$(", index) and not command.startswith("$((", index))
+        ):
+            return False
+        if quote:
+            if char == quote:
+                quote = ""
+        elif char in {"'", '"'}:
+            quote = char
+        elif char == "#" and (index == start or command[index - 1].isspace()):
+            break
+        elif match := _COMMAND_SEPARATOR.match(command, index):
+            part = command[start:index].strip()
+            if part and not _bookkeeping_segment(part):
+                return False
+            start = index = match.end()
+            continue
+        index += 1
+    last = command[start:index].strip()
+    return not last or _bookkeeping_segment(last)
 
 
 def _bookkeeping_segment(segment: str) -> bool:

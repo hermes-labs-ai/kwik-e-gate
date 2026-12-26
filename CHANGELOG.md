@@ -1,7 +1,10 @@
 # kwik-e-gate changelog
 
-## Unreleased
+## [Unreleased]
 
+- Use a distinct Marketplace name for the root JavaScript and TypeScript
+  Action. Allow Action-only GitHub releases without publishing Python or npm
+  packages.
 - `init` reports the checks it declared and warns when the profile declares only the
   built-in syntax and whitespace checks, so a PASS is not mistaken for project
   coverage. It also lists the `run:` commands from existing GitHub workflows, in its

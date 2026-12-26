@@ -975,3 +975,37 @@ def test_ci_command_scan_keeps_commands_after_a_text_that_only_looks_like_a_here
         "python - <<PY",
         "ruff check .",
     ]
+
+
+def test_ci_command_scan_keeps_checks_after_pipes_and_tab_separators(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    workflows = root / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    git(root, "init", "-q")
+    (workflows / "checks.yml").write_text(
+        "steps:\n"
+        "  - run: cat openapi.yaml | npx spectral lint --stdin\n"
+        '  - run: echo "$INPUT"|python validate.py\n'
+        "  - run: cat input |& make test\n"
+        "  - run: go test\t./...\n"
+        '  - run: echo "$(cd web && npm test)"\n'
+        "  - run: echo `cat api | make validate`\n"
+        "  - run: echo '$(ignored | literal)'\n"
+        "  - run: echo 'a|b'\n"
+        '  - run: printf "a|b" | cat\n'
+        "  - run: echo a\\|b\n"
+        "  - run: echo ok # ignore | pytest\n"
+    )
+    result = initialize(root, force=True)
+    expected = [
+        "cat openapi.yaml | npx spectral lint --stdin",
+        'echo "$INPUT"|python validate.py',
+        "cat input |& make test",
+        "go test ./...",
+        'echo "$(cd web && npm test)"',
+        "echo `cat api | make validate`",
+    ]
+    assert [item["command"] for item in result["ci_commands"]] == expected
+    profile = (root / ".hermes/gate.toml").read_text()
+    assert all(f"# .github/workflows/checks.yml: {line}\n" in profile for line in expected)
+    assert not any(line in str(tomllib.loads(profile)) for line in expected)
