@@ -14,7 +14,17 @@ from typing import Any
 
 MAX_NAMED_CHECKS = 6
 MAX_NAME = 40
-MAX_REASON = 80
+# A launch error can quote argv[0]. Only render known diagnostic labels.
+_SAFE_REASONS = frozenset({
+    "timeout",
+    "executable unavailable",
+    "check failed",
+    "LintLang failed",
+    "fast budget exhausted",
+    "fast budget exhausted before LintLang",
+    "check inputs or contract changed during execution",
+    "argv must be a non-empty string array",
+})
 MAX_PATH = 240
 MAX_MESSAGE = 600
 DIGEST_PREFIX = 12
@@ -67,7 +77,7 @@ def completion_evidence(
     if isinstance(digest, str) and digest:
         parts.append(f"bytes sha256:{_text(digest, DIGEST_PREFIX)}")
     if status != "PASS":
-        reason = _text(outcome.get("reason") or receipt.get("reason"), MAX_REASON)
+        reason = _reason(outcome.get("reason") or receipt.get("reason"))
         if reason:
             parts.append(f"reason: {reason}")
     if failed:
@@ -103,7 +113,7 @@ def _names(checks: list[dict[str, Any]], *, with_reason: bool = False, with_timi
         name = _text(check.get("name"), MAX_NAME) or "unnamed check"
         elapsed = check.get("elapsed_ms")
         if with_reason:
-            reason = _text(check.get("reason"), MAX_REASON) or _exit_text(check)
+            reason = _reason(check.get("reason"), _exit_text(check))
             rendered.append(f"{name} ({reason})" if reason else name)
         elif with_timing and isinstance(elapsed, int) and not isinstance(elapsed, bool):
             rendered.append(f"{name} {elapsed}ms")
@@ -113,6 +123,14 @@ def _names(checks: list[dict[str, Any]], *, with_reason: bool = False, with_timi
     if omitted > 0:
         rendered.append(f"+{omitted} more")
     return ", ".join(rendered)
+
+
+def _reason(value: Any, fallback: str = "") -> str:
+    if not isinstance(value, str) or not value:
+        return fallback
+    if value in _SAFE_REASONS or re.fullmatch(r"exit -?[0-9]{1,10}", value):
+        return value
+    return fallback or "see receipt"
 
 
 def _exit_text(check: dict[str, Any]) -> str:

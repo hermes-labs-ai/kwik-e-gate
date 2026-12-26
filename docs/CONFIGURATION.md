@@ -158,8 +158,10 @@ The parenthesized engine and version name what produced the receipt. `(reused: s
 the current bytes, profile and implementation. Fast stops at the first failing check,
 so declared checks after it are not run and not listed. Linked worktrees keep Git
 metadata outside the checkout, so the line shows the receipt's absolute path there.
-The line names checks, exit codes, timings and a digest prefix only; it never includes
-argv, command output or profile bytes. The hook remains advisory: it never returns
+The line shows check names, exit codes, timings and a digest prefix. Known diagnostic
+labels can appear alongside a failure. Free-form reasons stay in the receipt because
+launch errors can quote executable paths. The hook omits argv, command output and
+profile bytes. The hook remains advisory: it never returns
 `decision: block`, and the line covers the declared checks on those bytes, not
 correctness. `NOT_APPLICABLE`, `NOT_CONFIGURED` and other runs without an executed
 check keep the existing status message.

@@ -89,7 +89,31 @@ def test_never_leaks_argv_or_output_and_strips_control_characters() -> None:
     assert line is not None
     assert "SECRET" not in line
     assert "\n" not in line and "\r" not in line
-    assert "lint Injected: PASS (exit 2 All good)" in line
+    assert "lint Injected: PASS (see receipt)" in line
+    assert "All good" not in line
+
+
+def test_launch_errors_keep_free_form_reason_text_in_receipt(tmp_path) -> None:
+    from kwik_e_gate.repo_runner import _execute
+
+    launcher = tmp_path / "private-launcher"
+    launcher.write_text("not executable", encoding="utf-8")
+    failed = _execute([str(launcher), "hidden-argument"], tmp_path, 1, "lint")
+    assert failed["status"] == "FAIL" and str(launcher) in failed["reason"]
+    data = outcome("FAIL", [failed], reason=failed["reason"])
+    for gate in (data, data["receipt"]):
+        gate["reason"] = failed["reason"]
+        line = render(data)
+        assert line is not None and "failed: lint (see receipt)" in line
+        assert "reason: see receipt" in line
+        assert str(tmp_path)[:20] not in line and "hidden-argument" not in line
+        gate.pop("reason")
+
+
+def test_untrusted_reason_uses_exit_code_when_available() -> None:
+    line = render(outcome("FAIL", [check("lint", "FAIL", reason="raw diagnostic", returncode=2)]))
+    assert line is not None and "failed: lint (exit 2)" in line
+    assert "raw diagnostic" not in line
 
 
 def test_unicode_controls_cannot_split_or_reorder_evidence() -> None:
@@ -99,7 +123,7 @@ def test_unicode_controls_cannot_split_or_reorder_evidence() -> None:
     )
     assert line is not None and len(line.splitlines()) == 1
     assert line.startswith("Gate test FAIL (cli test): ")
-    assert "lint 中文 (one two)" in line
+    assert "lint 中文 (see receipt)" in line
     assert "receipt foo bar (fresh)" in line
 
 
