@@ -5,6 +5,11 @@
 - Use a distinct Marketplace name for the root JavaScript and TypeScript
   Action. Allow Action-only GitHub releases without publishing Python or npm
   packages.
+- Show completion evidence at Stop: when a session changed code, the advisory hook
+  now names the producing engine and version, the checks that passed or failed, the
+  bound byte digest, the receipt location and whether it is fresh or reused, instead
+  of staying silent on PASS. It still never blocks, and never prints argv, command
+  output or profile bytes.
 - `init` reports the checks it declared and warns when the profile declares only the
   built-in syntax and whitespace checks, so a PASS is not mistaken for project
   coverage. It also lists the `run:` commands from existing GitHub workflows, in its
